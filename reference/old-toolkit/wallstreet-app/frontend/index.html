@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Wall Street Toolkit</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="top">
+    <div class="brand"><span class="mark">WS</span> Wall Street Toolkit</div>
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="research" role="tab">Market Research</button>
+      <button class="tab" data-tab="model" role="tab">Model Builder</button>
+      <button class="tab" data-tab="earnings" role="tab">Earnings Reviewer</button>
+    </nav>
+    <div class="status" id="status">Connecting…</div>
+  </header>
+
+  <div id="demo-banner" class="banner" hidden>
+    Demo mode: every number is synthetic. Add your <code>FMP_API_KEY</code> to <code>.env</code> and restart to load real market data.
+  </div>
+
+  <main>
+    <!-- ============ RESEARCH ============ -->
+    <section id="tab-research" class="panel active">
+      <form class="search" data-form="research">
+        <input name="symbol" placeholder="Ticker, e.g. AAPL" autocomplete="off" required />
+        <button type="submit">Research</button>
+      </form>
+      <div class="out" id="research-out">
+        <p class="empty">Enter a ticker to pull the latest news, analyst ratings and company announcements.</p>
+      </div>
+    </section>
+
+    <!-- ============ MODEL ============ -->
+    <section id="tab-model" class="panel">
+      <form class="search" data-form="model">
+        <input name="symbol" placeholder="Ticker, e.g. MSFT" autocomplete="off" required />
+        <button type="submit">Build model</button>
+      </form>
+      <div class="out" id="model-out">
+        <p class="empty">Enter a ticker to build a 5-year DCF model in Excel, estimate value per share and break down the risks.</p>
+      </div>
+    </section>
+
+    <!-- ============ EARNINGS ============ -->
+    <section id="tab-earnings" class="panel">
+      <form class="earn-form" data-form="earnings">
+        <div class="row">
+          <label>Ticker <input name="symbol" placeholder="e.g. NVDA" autocomplete="off" /></label>
+          <label>Earnings call
+            <select name="call" disabled><option value="">Enter a ticker first</option></select>
+          </label>
+        </div>
+        <details>
+          <summary>…or paste a transcript instead</summary>
+          <textarea name="transcript_text" rows="8" placeholder="Paste the full earnings call transcript here. This overrides the call picked above."></textarea>
+        </details>
+        <label>Your investment thesis <span class="hint">one point per line</span>
+          <textarea name="thesis" rows="5" placeholder="AI demand keeps revenue growth above 10%&#10;Gross margins keep expanding&#10;Europe weakness is temporary"></textarea>
+        </label>
+        <button type="submit">Review call</button>
+      </form>
+      <div class="out" id="earnings-out"></div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>
