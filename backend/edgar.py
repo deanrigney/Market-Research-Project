@@ -1,0 +1,356 @@
+"""Pull annual financial statement numbers from SEC EDGAR.
+
+Every number keeps a record of where it came from (XBRL tag + filing),
+so it can be traced back to the company's 10-K.
+
+Try it from the backend folder:  python edgar.py AAPL
+"""
+
+import json
+import os
+import sys
+import time
+from datetime import date
+from pathlib import Path
+
+import httpx
+from dotenv import load_dotenv
+
+BACKEND_DIR = Path(__file__).parent
+load_dotenv(BACKEND_DIR.parent / ".env")
+
+CACHE_DIR = BACKEND_DIR / "cache"
+CACHE_MAX_AGE_SECONDS = 7 * 24 * 60 * 60  # re-download after a week, to pick up new filings
+SECONDS_BETWEEN_REQUESTS = 0.2  # at most 5 requests per second; the SEC limit is 10
+
+YEARS_TO_KEEP = 5
+ANNUAL_FORMS = ("10-K", "10-K/A")
+
+# Companies use different tags for the same line item, so each item has a list
+# of tags to try, in order of preference.
+#
+# "Flow" items cover a period (e.g. revenue for the year Oct 2023 – Sep 2024).
+FLOW_TAGS = {
+    "revenue": [
+        "Revenues",
+        "RevenueFromContractWithCustomerExcludingAssessedTax",
+        "RevenueFromContractWithCustomerIncludingAssessedTax",
+        "SalesRevenueNet",
+        "SalesRevenueGoodsNet",
+    ],
+    "operating_income": ["OperatingIncomeLoss"],
+    "net_income": ["NetIncomeLoss", "ProfitLoss"],
+    "income_tax": ["IncomeTaxExpenseBenefit"],
+    "pretax_income": [
+        "IncomeLossFromContinuingOperationsBeforeIncomeTaxesExtraordinaryItemsNoncontrollingInterest",
+        "IncomeLossFromContinuingOperationsBeforeIncomeTaxesMinorityInterestAndIncomeLossFromEquityMethodInvestments",
+    ],
+    "depreciation_amortization": [
+        "DepreciationDepletionAndAmortization",
+        "DepreciationAmortizationAndAccretionNet",
+        "DepreciationAndAmortization",
+        "DepreciationAmortizationAndOther",
+    ],
+    "capex": ["PaymentsToAcquirePropertyPlantAndEquipment", "PaymentsToAcquireProductiveAssets"],
+    "operating_cash_flow": [
+        "NetCashProvidedByUsedInOperatingActivities",
+        "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations",
+    ],
+    "diluted_shares": ["WeightedAverageNumberOfDilutedSharesOutstanding"],
+}
+
+# "Instant" items are a snapshot on one date (the balance sheet).
+INSTANT_TAGS = {
+    "cash": [
+        "CashAndCashEquivalentsAtCarryingValue",
+        "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",
+        "Cash",
+    ],
+}
+
+# Total debt has no single standard tag, so we add up its parts.
+LONG_TERM_DEBT_TAGS = ["LongTermDebtNoncurrent", "LongTermDebtAndCapitalLeaseObligations"]
+CURRENT_DEBT_TAGS = ["LongTermDebtCurrent", "LongTermDebtAndCapitalLeaseObligationsCurrent"]
+LONG_TERM_DEBT_TOTAL_TAGS = ["LongTermDebt"]  # already includes the current part
+SHORT_TERM_DEBT_TOTAL_TAGS = ["ShortTermBorrowings"]  # already includes commercial paper
+SHORT_TERM_DEBT_PART_TAGS = [["CommercialPaper"], ["OtherShortTermBorrowings"]]
+
+# If a company reports no single D&A total (Microsoft, for example), add these two up.
+DA_PART_TAGS = [["Depreciation"], ["AmortizationOfIntangibleAssets"]]
+
+SHARE_ITEMS = {"diluted_shares"}  # measured in shares, not dollars
+
+ITEM_ORDER = [
+    "revenue",
+    "operating_income",
+    "pretax_income",
+    "income_tax",
+    "net_income",
+    "depreciation_amortization",
+    "capex",
+    "operating_cash_flow",
+    "cash",
+    "total_debt",
+    "diluted_shares",
+]
+
+
+class EdgarError(Exception):
+    """A problem getting data from EDGAR, with a message safe to show the user."""
+
+
+# ---------------------------------------------------------------------------
+# Downloading (with a disk cache)
+# ---------------------------------------------------------------------------
+
+_last_request_time = 0.0
+
+
+def fetch_json(url, cache_name):
+    """Download JSON from the SEC, or reuse a recent copy saved on disk."""
+    global _last_request_time
+
+    cache_file = CACHE_DIR / f"{cache_name}.json"
+    if cache_file.exists() and time.time() - cache_file.stat().st_mtime < CACHE_MAX_AGE_SECONDS:
+        return json.loads(cache_file.read_text())
+
+    user_agent = os.getenv("SEC_USER_AGENT", "").strip()
+    if not user_agent:
+        raise EdgarError(
+            "SEC_USER_AGENT is not set. Copy .env.example to .env and add your name and email."
+        )
+
+    # Pause if the last request was too recent, to respect the SEC rate limit.
+    wait = SECONDS_BETWEEN_REQUESTS - (time.time() - _last_request_time)
+    if wait > 0:
+        time.sleep(wait)
+
+    try:
+        response = httpx.get(url, headers={"User-Agent": user_agent}, timeout=30)
+    except httpx.HTTPError as error:
+        raise EdgarError(f"Could not reach EDGAR: {error}") from error
+    finally:
+        _last_request_time = time.time()
+
+    if response.status_code == 404:
+        raise EdgarError(f"EDGAR has no data at {url}")
+    if response.status_code != 200:
+        raise EdgarError(f"EDGAR returned HTTP {response.status_code} for {url}")
+
+    data = response.json()
+    CACHE_DIR.mkdir(exist_ok=True)
+    cache_file.write_text(json.dumps(data))
+    return data
+
+
+def get_cik(ticker):
+    """Turn a ticker like 'AAPL' into the SEC's 10-digit company ID (CIK)."""
+    # The SEC writes class shares with a dash (BRK-B), while many sites use a dot (BRK.B).
+    wanted = ticker.strip().upper().replace(".", "-")
+    companies = fetch_json("https://www.sec.gov/files/company_tickers.json", "company_tickers")
+    for company in companies.values():
+        if company["ticker"] == wanted:
+            return str(company["cik_str"]).zfill(10)
+    raise EdgarError(f"Ticker '{ticker}' was not found in the SEC's list of companies.")
+
+
+def get_company_info(cik):
+    """Company name and SIC industry code (used later to spot banks, insurers and REITs)."""
+    data = fetch_json(f"https://data.sec.gov/submissions/CIK{cik}.json", f"submissions_{cik}")
+    return {
+        "name": data.get("name"),
+        "sic": data.get("sic") or None,
+        "sic_description": data.get("sicDescription") or None,
+    }
+
+
+def get_company_facts(cik):
+    """Every XBRL-tagged number the company has filed with the SEC."""
+    return fetch_json(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json", f"companyfacts_{cik}")
+
+
+# ---------------------------------------------------------------------------
+# Picking out clean annual numbers
+# ---------------------------------------------------------------------------
+
+
+def _days_between(start, end):
+    return (date.fromisoformat(end) - date.fromisoformat(start)).days
+
+
+def _is_annual_fact(fact, is_flow):
+    """True if this fact is a full-year number from a 10-K."""
+    if fact.get("form") not in ANNUAL_FORMS or fact.get("fp") != "FY":
+        return False
+    if is_flow:
+        # A flow number must cover about one year (52/53-week years are 364 or 371 days).
+        return "start" in fact and 350 <= _days_between(fact["start"], fact["end"]) <= 380
+    # A balance-sheet number is a single date, so it has no start.
+    return "start" not in fact
+
+
+def annual_values_for_tag(facts, tag, is_flow, unit="USD"):
+    """All full-year values for one tag, as {period end date: source record}.
+
+    Later 10-Ks repeat earlier years. When a year appears more than once,
+    keep the most recently filed number (it includes any restatement).
+    """
+    tag_data = facts.get("facts", {}).get("us-gaap", {}).get(tag)
+    if not tag_data:
+        return {}
+
+    by_end_date = {}
+    for fact in tag_data.get("units", {}).get(unit, []):
+        if not _is_annual_fact(fact, is_flow):
+            continue
+        current = by_end_date.get(fact["end"])
+        if current is None or fact["filed"] > current["filed"]:
+            by_end_date[fact["end"]] = {
+                "value": fact["val"],
+                "tag": tag,
+                "form": fact["form"],
+                "filed": fact["filed"],
+                "accn": fact["accn"],
+            }
+    return by_end_date
+
+
+def _pick(facts, tags, is_flow, end_date, unit="USD"):
+    """The value for one year from the first tag (in order) that has it, or None."""
+    for tag in tags:
+        record = annual_values_for_tag(facts, tag, is_flow, unit).get(end_date)
+        if record is not None:
+            return record
+    return None
+
+
+def _sum_of_parts(components, note):
+    """Add up several source records into one, keeping each part's source."""
+    components = [part for part in components if part is not None]
+    if not components:
+        return None
+    return {
+        "value": sum(part["value"] for part in components),
+        "tag": " + ".join(part["tag"] for part in components),
+        "components": components,
+        "note": note,
+    }
+
+
+def _total_debt(facts, end_date):
+    """Long-term debt + its current part + short-term borrowings, with each part's source."""
+    long_term = _pick(facts, LONG_TERM_DEBT_TAGS, False, end_date)
+    current = _pick(facts, CURRENT_DEBT_TAGS, False, end_date)
+    if long_term is None:
+        # Some companies only report one long-term debt total that already includes
+        # the current part, so we must not add the current part again.
+        long_term = _pick(facts, LONG_TERM_DEBT_TOTAL_TAGS, False, end_date)
+        if long_term is not None:
+            current = None
+
+    short_term = [_pick(facts, SHORT_TERM_DEBT_TOTAL_TAGS, False, end_date)]
+    if short_term[0] is None:
+        short_term = [_pick(facts, tags, False, end_date) for tags in SHORT_TERM_DEBT_PART_TAGS]
+
+    return _sum_of_parts(
+        [long_term, current, *short_term],
+        "Lease liabilities are not included. Debt parts the company did not report count as zero.",
+    )
+
+
+def _depreciation_amortization(facts, end_date):
+    """Total D&A, or depreciation + intangible amortization if there is no total."""
+    total = _pick(facts, FLOW_TAGS["depreciation_amortization"], True, end_date)
+    if total is not None:
+        return total
+    depreciation, amortization = [_pick(facts, tags, True, end_date) for tags in DA_PART_TAGS]
+    if depreciation is None:
+        return None
+    return _sum_of_parts(
+        [depreciation, amortization],
+        "No D&A total reported, so this adds depreciation and intangible amortization. "
+        "It may be a little lower than the cash flow statement line.",
+    )
+
+
+def _fiscal_year_ends(facts):
+    """The period end dates of the company's fiscal years, oldest first."""
+    end_dates = set()
+    for tag in FLOW_TAGS["revenue"] + FLOW_TAGS["net_income"]:
+        end_dates.update(annual_values_for_tag(facts, tag, is_flow=True))
+    return sorted(end_dates)
+
+
+def extract_financials(facts):
+    """The last 5 fiscal years of the items the DCF needs.
+
+    Returns a list of years, oldest first. Each item is a source record
+    ({value, tag, form, filed, accn}) or None if the company didn't report it.
+    """
+    years = []
+    for end_date in _fiscal_year_ends(facts)[-YEARS_TO_KEEP:]:
+        items = {}
+        for item, tags in FLOW_TAGS.items():
+            unit = "shares" if item in SHARE_ITEMS else "USD"
+            items[item] = _pick(facts, tags, True, end_date, unit)
+        for item, tags in INSTANT_TAGS.items():
+            items[item] = _pick(facts, tags, False, end_date)
+        items["depreciation_amortization"] = _depreciation_amortization(facts, end_date)
+        items["total_debt"] = _total_debt(facts, end_date)
+        years.append({"fiscal_year_end": end_date, "items": items})
+    return years
+
+
+def get_financials(ticker):
+    """Everything step 1 produces for one ticker."""
+    cik = get_cik(ticker)
+    info = get_company_info(cik)
+    years = extract_financials(get_company_facts(cik))
+    if not years:
+        raise EdgarError(f"No annual 10-K financial data found for {ticker.upper()}.")
+    return {"ticker": ticker.upper(), "cik": cik, **info, "years": years}
+
+
+# ---------------------------------------------------------------------------
+# Command line: print a table to compare against the 10-K
+# ---------------------------------------------------------------------------
+
+
+def print_table(data):
+    print(f"\n{data['name']} ({data['ticker']})  CIK {data['cik']}")
+    print(f"SIC {data['sic']}: {data['sic_description']}")
+    print("Dollars and shares in millions. '—' means not reported.\n")
+
+    years = data["years"]
+    header = f"{'':<28}" + "".join(f"{y['fiscal_year_end']:>14}" for y in years)
+    print(header)
+    print("-" * len(header))
+    for item in ITEM_ORDER:
+        row = f"{item:<28}"
+        for year in years:
+            record = year["items"][item]
+            row += f"{'—':>14}" if record is None else f"{record['value'] / 1e6:>14,.0f}"
+        print(row)
+
+    print("\nSources (tag used, and the filing for the latest year):")
+    latest = years[-1]["items"]
+    for item in ITEM_ORDER:
+        tags = []
+        for year in years:
+            record = year["items"][item]
+            if record is not None and record["tag"] not in tags:
+                tags.append(record["tag"])
+        filing = latest[item]
+        if filing is not None and "components" in filing:
+            filing = filing["components"][0]
+        where = f"  [{filing['form']} filed {filing['filed']}, accn {filing['accn']}]" if filing else ""
+        print(f"  {item:<26} {', '.join(tags) or 'not reported'}{where}")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2:
+        sys.exit("Usage: python edgar.py TICKER")
+    try:
+        print_table(get_financials(sys.argv[1]))
+    except EdgarError as error:
+        sys.exit(f"Error: {error}")

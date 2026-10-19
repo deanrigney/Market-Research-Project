@@ -16,3 +16,6 @@ dist/
 # Reference material kept on disk only
 *.zip
 reference/design/
+
+# EDGAR downloads cached on disk
+backend/cache/
