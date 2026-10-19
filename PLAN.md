@@ -39,7 +39,7 @@
 
 - [x] **0. Setup.** Check that Python 3.11+, Node 20+ and Git are installed (help me install anything missing). Create `backend/` (FastAPI with a `/api/health` route) and `frontend/` (Vite + React + Tailwind + Motion). The frontend calls `/api/health` and shows the result. Add `.gitignore`, `.env.example`, a short `README.md`. Initialize git and make the first commit. Explain how the frontend and backend talk to each other.
 - [x] **1. EDGAR data.** Ticker → CIK lookup. Download and cache company facts. Extract 5 years of: revenue, operating income, net income, income tax, pre-tax income, D&A, capex, operating cash flow, cash, total debt, diluted shares, plus SIC code. Record which tag each value came from. Tests with AAPL, MSFT, KO and one smaller company. Show me the extracted table for each so I can compare it to the real 10-K.
-- [ ] **2. Price and beta.** FMP quote and profile for price and beta. If the call fails, return a clear error and let me type a price manually.
+- [x] **2. Price and beta.** FMP quote and profile for price and beta. If the call fails, return a clear error and let me type a price manually.
 - [ ] **3. DCF engine.** Pure Python functions, no web code. Unit tests, including a hand-checkable example ($100 a year at 10% → $90.91, $82.64, ...). Explain each function to me.
 - [ ] **4. API route.** `POST /api/model` takes a ticker and optional assumption overrides, and returns history, assumptions (with sources), forecast rows, valuation and walkthrough data. Bank/insurer/REIT warning by SIC code.
 - [ ] **5. Frontend: working version.** Ticker input, history table, assumption inputs with explanations, result card, recalculates when I change an assumption. Plain styling is fine at this step.
