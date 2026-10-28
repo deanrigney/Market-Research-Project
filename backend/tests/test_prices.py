@@ -36,7 +36,13 @@ def test_returns_price_and_beta(fake_fmp):
     assert result["ticker"] == "AAPL"
     assert result["price"] == 200.5
     assert result["beta"] == 1.2
+    assert result["is_etf"] is False
     assert result["fetched_at"]
+
+
+def test_detects_etf(fake_fmp):
+    fake_fmp(200, [{"symbol": "SPY", "price": 600.0, "beta": 1.0, "currency": "USD", "isEtf": True}])
+    assert prices.get_price_and_beta("SPY")["is_etf"] is True
 
 
 def test_missing_beta_is_none_not_guessed(fake_fmp):

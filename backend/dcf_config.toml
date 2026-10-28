@@ -1,0 +1,77 @@
+# Settings for the DCF. Change numbers here, not in the code.
+# Rates are decimals: 0.05 means 5%.
+
+[market]
+risk_free_rate = 0.0499
+risk_free_source = "10-year US Treasury yield on 2026-10-27 (home.treasury.gov, daily Treasury par yield curve)"
+
+equity_risk_premium = 0.05
+equity_risk_premium_source = "Common assumption; Damodaran's implied US equity risk premium is roughly 4-5%"
+
+# Used as the whole discount rate when a stock has no beta.
+fallback_discount_rate = 0.09
+fallback_discount_rate_source = "Fallback discount rate, used because no beta was available"
+
+[forecast]
+years = 5
+growth_floor = -0.05        # historical growth is capped to this range...
+growth_cap = 0.25
+growth_end = 0.03           # ...and fades to this by the last forecast year
+long_term_growth = 0.025    # growth after year 5 (terminal value)
+long_term_growth_source = "Default of 2.5%, roughly long-run US inflation plus a little real growth"
+statutory_tax_rate = 0.21   # US federal rate, used when the company's own tax rate isn't meaningful
+
+[cost_of_debt]
+# Damodaran uses $5 billion as the line between large and smaller firms.
+large_cap_threshold = 5_000_000_000
+
+# Spread for companies whose interest coverage can't be measured but who hold more cash than debt.
+moderate_spread = 0.03      # roughly the BB range
+
+# Guardrails
+max_spread_above_risk_free = 0.10
+sanity_check_tolerance = 0.03   # flag if interest / average debt differs from our rate by more than this
+
+ratings_file = "ratings.csv"    # optional actual credit ratings (ticker,rating)
+
+table_source = "Damodaran, 'Ratings, Interest Coverage Ratios and Default Spread', data as of January 2026 (pages.stern.nyu.edu/~adamodar, ratings.html and ratings.xlsx)"
+
+# Coverage = operating income / interest expense.
+# Each row: a coverage at or above min_coverage gets this rating and spread.
+# Rows go from best to worst; the last row catches everything below.
+large_cap_table = [
+    { min_coverage = 8.5,  rating = "Aaa/AAA", spread = 0.0040 },
+    { min_coverage = 6.5,  rating = "Aa2/AA",  spread = 0.0055 },
+    { min_coverage = 5.5,  rating = "A1/A+",   spread = 0.0070 },
+    { min_coverage = 4.25, rating = "A2/A",    spread = 0.0078 },
+    { min_coverage = 3.0,  rating = "A3/A-",   spread = 0.0089 },
+    { min_coverage = 2.5,  rating = "Baa2/BBB", spread = 0.0111 },
+    { min_coverage = 2.25, rating = "Ba1/BB+", spread = 0.0138 },
+    { min_coverage = 2.0,  rating = "Ba2/BB",  spread = 0.0184 },
+    { min_coverage = 1.75, rating = "B1/B+",   spread = 0.0275 },
+    { min_coverage = 1.5,  rating = "B2/B",    spread = 0.0321 },
+    { min_coverage = 1.25, rating = "B3/B-",   spread = 0.0509 },
+    { min_coverage = 0.8,  rating = "Caa/CCC", spread = 0.0885 },
+    { min_coverage = 0.65, rating = "Ca2/CC",  spread = 0.1261 },
+    { min_coverage = 0.2,  rating = "C2/C",    spread = 0.1600 },
+    { min_coverage = -inf, rating = "D2/D",    spread = 0.1900 },
+]
+
+# "For smaller and riskier firms" (market cap under $5 billion).
+small_cap_table = [
+    { min_coverage = 12.5, rating = "Aaa/AAA", spread = 0.0040 },
+    { min_coverage = 9.5,  rating = "Aa2/AA",  spread = 0.0055 },
+    { min_coverage = 7.5,  rating = "A1/A+",   spread = 0.0070 },
+    { min_coverage = 6.0,  rating = "A2/A",    spread = 0.0078 },
+    { min_coverage = 4.5,  rating = "A3/A-",   spread = 0.0089 },
+    { min_coverage = 4.0,  rating = "Baa2/BBB", spread = 0.0111 },
+    { min_coverage = 3.5,  rating = "Ba1/BB+", spread = 0.0138 },
+    { min_coverage = 3.0,  rating = "Ba2/BB",  spread = 0.0184 },
+    { min_coverage = 2.5,  rating = "B1/B+",   spread = 0.0275 },
+    { min_coverage = 2.0,  rating = "B2/B",    spread = 0.0321 },
+    { min_coverage = 1.5,  rating = "B3/B-",   spread = 0.0509 },
+    { min_coverage = 1.25, rating = "Caa/CCC", spread = 0.0885 },
+    { min_coverage = 0.8,  rating = "Ca2/CC",  spread = 0.1261 },
+    { min_coverage = 0.5,  rating = "C2/C",    spread = 0.1600 },
+    { min_coverage = -inf, rating = "D2/D",    spread = 0.1900 },
+]

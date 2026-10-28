@@ -81,6 +81,7 @@ def get_price_and_beta(ticker):
         "price": price,
         "currency": profile.get("currency"),
         "beta": profile.get("beta"),  # may be None
+        "is_etf": bool(profile.get("isEtf")),
         "fetched_at": profile["fetched_at"],
         "source": SOURCE,
     }

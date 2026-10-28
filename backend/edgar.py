@@ -57,6 +57,14 @@ FLOW_TAGS = {
         "NetCashProvidedByUsedInOperatingActivitiesContinuingOperations",
     ],
     "diluted_shares": ["WeightedAverageNumberOfDilutedSharesOutstanding"],
+    # Gross interest expense only; "interest expense, net" tags are left out on purpose
+    # because interest income would hide part of the true cost.
+    "interest_expense": [
+        "InterestExpense",
+        "InterestExpenseNonoperating",
+        "InterestExpenseDebt",
+        "InterestAndDebtExpense",
+    ],
 }
 
 # "Instant" items are a snapshot on one date (the balance sheet).
@@ -86,6 +94,7 @@ ITEM_ORDER = [
     "pretax_income",
     "income_tax",
     "net_income",
+    "interest_expense",
     "depreciation_amortization",
     "capex",
     "operating_cash_flow",
