@@ -95,7 +95,7 @@ export default function HistoryTable({ history, cik, fcfNote }) {
                         if (!record) return null
                         return (
                           <a key={year.fiscal_year_end} href={filingUrl(cik, record)} target="_blank"
-                             rel="noreferrer" className="mr-2 text-lavender underline-offset-2 hover:underline">
+                             rel="noreferrer" className="mr-2 text-blue-light underline-offset-2 hover:underline">
                             {fiscalYear(year.fiscal_year_end)}
                           </a>
                         )

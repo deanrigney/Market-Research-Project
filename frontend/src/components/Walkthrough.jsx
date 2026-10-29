@@ -35,7 +35,7 @@ export default function Walkthrough({ result }) {
   return (
     <Card className="relative space-y-5 overflow-hidden">
       {/* soft spotlight behind the walkthrough */}
-      <div aria-hidden="true" className="glow -top-24 left-1/2 h-48 w-2/3 -translate-x-1/2 bg-lavender/10" />
+      <div aria-hidden="true" className="glow -top-24 left-1/2 h-48 w-2/3 -translate-x-1/2 bg-blue/20" />
       <div className="relative">
         <h2 className="text-lg font-semibold">How we got this number</h2>
         <p className="text-sm text-muted">

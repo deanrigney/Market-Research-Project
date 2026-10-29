@@ -14,7 +14,7 @@ export default function TickerForm({ onSubmit, busy }) {
   return (
     <form
       onSubmit={handleSubmit}
-      className="flex w-full max-w-md items-center rounded-full border border-line bg-surface-2/80 py-1.5 pr-1.5 pl-5 shadow-lg shadow-black/30 focus-within:border-lavender/40"
+      className="flex w-full max-w-md items-center rounded-full border border-line bg-surface-2/80 py-1.5 pr-1.5 pl-5 shadow-lg shadow-black/30 focus-within:border-blue-light/50"
     >
       <label htmlFor="ticker" className="sr-only">Ticker</label>
       <input
@@ -30,7 +30,7 @@ export default function TickerForm({ onSubmit, busy }) {
         type="submit"
         disabled={busy || !text.trim()}
         aria-label="Run model"
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-ink transition hover:bg-white disabled:opacity-40"
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-blue text-white transition hover:brightness-110 disabled:opacity-40"
       >
         <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" className="h-4 w-4" aria-hidden="true">
           <path d="M4 10h12M11 5l5 5-5 5" strokeLinecap="round" strokeLinejoin="round" />

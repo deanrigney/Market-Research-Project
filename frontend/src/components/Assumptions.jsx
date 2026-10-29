@@ -59,8 +59,8 @@ export default function Assumptions({ assumptions, drafts, onDraftChange }) {
                   inputMode="decimal"
                   value={edited ? drafts[name] : (defaultValue * 100).toFixed(2)}
                   onChange={(event) => onDraftChange(name, event.target.value)}
-                  className={`w-28 rounded-lg border bg-surface-2 px-3 py-1.5 text-right text-lg tabular-nums outline-none focus:border-lavender/50 ${
-                    edited ? 'border-lavender/40' : 'border-line'
+                  className={`w-28 rounded-lg border bg-surface-2 px-3 py-1.5 text-right text-lg tabular-nums outline-none focus:border-blue-light/60 ${
+                    edited ? 'border-blue-light/50' : 'border-line'
                   }`}
                 />
                 <span className="text-muted">%</span>

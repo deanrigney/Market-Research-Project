@@ -129,7 +129,7 @@ function App() {
     <MotionConfig reducedMotion="user">
       <div className="relative min-h-screen overflow-x-hidden">
         {/* soft spotlight glow behind the heading */}
-        <div aria-hidden="true" className="glow top-[-120px] left-1/2 h-[380px] w-[720px] max-w-[90vw] -translate-x-1/2 bg-gradient-to-r from-lavender/15 to-peach/10" />
+        <div aria-hidden="true" className="glow top-[-120px] left-1/2 h-[380px] w-[720px] max-w-[90vw] -translate-x-1/2 bg-gradient-to-r from-blue/25 to-blue/10" />
 
         <main className="relative mx-auto max-w-5xl space-y-6 px-4 py-6 sm:py-8">
           <nav className="flex items-center justify-between text-sm">
@@ -172,9 +172,9 @@ function App() {
                               inputMode="decimal"
                               value={priceText}
                               onChange={(event) => setPriceText(event.target.value)}
-                              className="w-28 rounded-lg border border-line bg-surface-2 px-3 py-1.5 text-right tabular-nums outline-none focus:border-lavender/50"
+                              className="w-28 rounded-lg border border-line bg-surface-2 px-3 py-1.5 text-right tabular-nums outline-none focus:border-blue-light/60"
                             />
-                            <button type="submit" className="rounded-full bg-neutral-100 px-4 py-1.5 text-sm font-medium text-ink transition hover:bg-white">
+                            <button type="submit" className="rounded-full bg-blue px-4 py-1.5 text-sm font-medium text-white transition hover:brightness-110">
                               Use price
                             </button>
                           </form>
