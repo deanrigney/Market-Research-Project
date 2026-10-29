@@ -8,7 +8,7 @@ The spread depends on how risky the company's debt looks, chosen in this order:
   3. synthetic            Interest coverage (operating income / interest) -> rating -> spread.
   4. cash_rich_fallback   Coverage can't be measured, but cash > debt: moderate spread.
      distressed_fallback  Operating income <= 0 and cash < debt: lowest rating bucket, flagged.
-     interest_missing_fallback  Profitable, but interest expense never reported: moderate spread, flagged.
+     interest_missing_fallback  Profitable, but no interest expense in the last few years: moderate spread, flagged.
 
 ETFs are skipped (method "etf_skipped").
 """
@@ -53,23 +53,42 @@ def rating_from_coverage(coverage, table):
     return table[-1]
 
 
-def rating_row(rating, table):
-    """The table row for an actual rating, written either 'AA' or 'Aa2/AA'."""
-    wanted = rating.strip().upper()
+def _find_rating(wanted, table):
     for row in table:
         full = row["rating"].upper()
-        if wanted in (full, full.split("/")[1], full.split("/")[0]):
+        if wanted in (full, *full.split("/")):
             return row
+    return None
+
+
+def rating_row(rating, table):
+    """The table row for an actual rating, written either 'AA' or 'Aa2/AA'.
+
+    The table skips some +/- steps (AA+, BBB-, ...). Those are priced at the
+    base grade (AA, BBB). Returns (row, note), where note says if that happened.
+    """
+    wanted = rating.strip().upper()
+    row = _find_rating(wanted, table)
+    if row is not None:
+        return row, None
+    base = wanted.rstrip("+-")
+    row = _find_rating(base, table) if base != wanted else None
+    if row is not None:
+        return row, f"rating_rounded: {wanted} entered, priced as {base} (closest grade in the spread table)"
     allowed = ", ".join(row["rating"].split("/")[1] for row in table)
-    raise CostOfDebtError(f"Rating '{rating}' isn't in the spread table. Use one of: {allowed}.")
+    raise CostOfDebtError(f"Rating '{rating}' isn't in the spread table. Use one of: {allowed} (+ or - is fine too).")
 
 
-def _latest_interest(history):
-    """(interest expense, index of its year) for the latest year that reports it."""
+def _latest_interest(history, max_age_years):
+    """(interest expense, index of its year) for the latest year that reports it.
+
+    Years more than max_age_years before the latest year are too old to use.
+    """
+    oldest_allowed = len(history) - 1 - max_age_years
     for index in range(len(history) - 1, -1, -1):
         interest = history[index].get("interest_expense")
         if interest is not None:
-            return interest, index
+            return (interest, index) if index >= oldest_allowed else (None, index)
     return None, None
 
 
@@ -104,7 +123,14 @@ def estimate_cost_of_debt(ticker, history, market_cap, tax_rate, risk_free_rate,
     ebit = latest.get("operating_income")
     debt = latest.get("total_debt")
     cash = latest.get("cash") or 0
-    interest, interest_index = _latest_interest(history)
+    interest, interest_index = _latest_interest(history, config["max_interest_age_years"])
+    if interest is None and interest_index is not None:
+        result["flags"].append(
+            f"interest_too_old: latest interest expense reported is for FY ending "
+            f"{history[interest_index]['fiscal_year_end']}, more than "
+            f"{config['max_interest_age_years']} years old, so it isn't used"
+        )
+        interest_index = None
     if interest_index is not None:
         result["interest_year"] = history[interest_index]["fiscal_year_end"]
         if interest_index != len(history) - 1:
@@ -123,7 +149,9 @@ def estimate_cost_of_debt(ticker, history, market_cap, tax_rate, risk_free_rate,
         result["flags"].append("no_debt: debt weight is zero, so this rate doesn't affect the value")
     elif ticker in ratings:
         result["method_used"] = "actual_rating"
-        row = rating_row(ratings[ticker], table)
+        row, note = rating_row(ratings[ticker], table)
+        if note:
+            result["flags"].append(note)
         result["rating"] = row["rating"]
         spread = row["spread"]
     elif ebit is not None and ebit > 0 and interest is not None and interest > 0:

@@ -134,6 +134,32 @@ def test_full_dcf_hand_example():
     assert result["assumptions"]["discount_rate"]["source"] == "Your input"
 
 
+def test_full_dcf_hand_example_has_no_warnings():
+    # 993.47 / 1,600 = 62% from the terminal value: under the 75% line, so no warnings at all
+    config = copy.deepcopy(CONFIG)
+    config["forecast"]["growth_end"] = 0.0
+    result = dcf.run_dcf(flat_company(), overrides={"revenue_growth": 0.0, "discount_rate": 0.10,
+                                                    "long_term_growth": 0.0}, config=config, ratings={})
+    assert result["warnings"] == []
+
+
+def test_warnings_for_negative_cash_flow_and_value():
+    rows = [{"year": 1, "free_cash_flow": 10}, {"year": 2, "free_cash_flow": -5}]
+    valuation = {"value_per_share": -3.0, "terminal_share_of_value": 0.5}
+    warnings = dcf.valuation_warnings(rows, valuation, 0.75)
+    assert len(warnings) == 2
+    assert "zero or negative" in warnings[0]
+    assert "year(s) 2" in warnings[1]
+
+
+def test_warning_when_terminal_value_dominates():
+    rows = [{"year": 1, "free_cash_flow": 10}]
+    valuation = {"value_per_share": 50.0, "terminal_share_of_value": 0.83}
+    warnings = dcf.valuation_warnings(rows, valuation, 0.75)
+    assert warnings == [warnings[0]]
+    assert warnings[0].startswith("83% of this value")
+
+
 def test_default_discount_rate_is_wacc():
     # No debt, so WACC = cost of equity = 4.99% + 1.0 x 5% = 9.99%
     result = dcf.run_dcf(flat_company(), config=CONFIG, ratings={})

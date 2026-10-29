@@ -209,7 +209,36 @@ def terminal_value(last_cash_flow, rate, long_term_growth):
 
 
 # ---------------------------------------------------------------------------
-# 5. Put it all together
+# 5. Warnings: when the number needs a caveat
+# ---------------------------------------------------------------------------
+
+
+def valuation_warnings(rows, valuation, terminal_share_limit):
+    """Plain-English caveats about the result. They never change the math."""
+    warnings = []
+    if valuation["value_per_share"] <= 0:
+        warnings.append(
+            "The value per share is zero or negative because the forecast cash flows don't cover "
+            "the company's debt. A simple DCF doesn't suit companies that are only just becoming profitable."
+        )
+    negative_years = [str(row["year"]) for row in rows if row["free_cash_flow"] < 0]
+    if negative_years:
+        warnings.append(
+            f"Free cash flow is negative in forecast year(s) {', '.join(negative_years)}: capex is higher "
+            "than after-tax operating income plus D&A. Check the operating margin assumption."
+        )
+    # A share of a negative total doesn't mean anything, so only check when the value is positive.
+    share = valuation["terminal_share_of_value"]
+    if valuation["value_per_share"] > 0 and share is not None and share > terminal_share_limit:
+        warnings.append(
+            f"{share:.0%} of this value comes from years after year 5 (the terminal value), so it is "
+            "very sensitive to the long-term growth and discount rate assumptions."
+        )
+    return warnings
+
+
+# ---------------------------------------------------------------------------
+# 6. Put it all together
 # ---------------------------------------------------------------------------
 
 
@@ -344,5 +373,6 @@ def run_dcf(company, overrides=None, config=None, ratings=None):
         "forecast": rows,
         "terminal": terminal,
         "valuation": valuation,
+        "warnings": valuation_warnings(rows, valuation, config["warnings"]["terminal_share"]),
         "notes": NOTES,
     }

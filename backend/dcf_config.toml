@@ -21,6 +21,10 @@ long_term_growth = 0.025    # growth after year 5 (terminal value)
 long_term_growth_source = "Default of 2.5%, roughly long-run US inflation plus a little real growth"
 statutory_tax_rate = 0.21   # US federal rate, used when the company's own tax rate isn't meaningful
 
+[warnings]
+# Warn when more than this share of enterprise value comes from the terminal value.
+terminal_share = 0.75
+
 [cost_of_debt]
 # Damodaran uses $5 billion as the line between large and smaller firms.
 large_cap_threshold = 5_000_000_000
@@ -32,7 +36,10 @@ moderate_spread = 0.03      # roughly the BB range
 max_spread_above_risk_free = 0.10
 sanity_check_tolerance = 0.03   # flag if interest / average debt differs from our rate by more than this
 
-ratings_file = "ratings.csv"    # optional actual credit ratings (ticker,rating)
+# If the latest year has no interest expense, use an older year only if it's at most this many years back.
+max_interest_age_years = 2
+
+ratings_file = "ratings.csv"    # optional actual credit ratings (ticker,rating), S&P/Fitch style e.g. AA+
 
 table_source = "Damodaran, 'Ratings, Interest Coverage Ratios and Default Spread', data as of January 2026 (pages.stern.nyu.edu/~adamodar, ratings.html and ratings.xlsx)"
 
