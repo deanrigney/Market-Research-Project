@@ -19,3 +19,6 @@ reference/design/
 
 # EDGAR downloads cached on disk
 backend/cache/
+
+# Background photos: not ours to publish (copies of reference/design images)
+frontend/public/backgrounds/

@@ -39,6 +39,15 @@ body {
   color: transparent;
 }
 
+/* Frosted glass: see-through, blurs whatever is behind it, thin light edge, soft shadow. */
+.glass {
+  background-color: rgb(15 27 46 / 0.62); /* --color-surface at 62% */
+  border: 1px solid rgb(187 196 202 / 0.14);
+  box-shadow: 0 10px 40px -12px rgb(0 0 0 / 0.6), inset 0 1px 0 rgb(255 255 255 / 0.05);
+  -webkit-backdrop-filter: blur(18px) saturate(1.2);
+  backdrop-filter: blur(18px) saturate(1.2);
+}
+
 /* A soft spotlight glow placed behind key content. */
 .glow {
   position: absolute;

@@ -1,9 +1,9 @@
 import { motion, useReducedMotion } from 'motion/react'
 
-// The panel every section sits in: slightly lighter than the page, faint border, big rounded corners.
+// The panel every section sits in: frosted glass with big rounded corners.
 export function Card({ children, className = '', ...rest }) {
   return (
-    <section {...rest} className={`rounded-2xl border border-line bg-surface/80 p-5 backdrop-blur-sm sm:p-6 ${className}`}>
+    <section {...rest} className={`glass rounded-2xl p-5 sm:p-6 ${className}`}>
       {children}
     </section>
   )

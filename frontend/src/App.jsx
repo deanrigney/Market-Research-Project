@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { AnimatePresence, motion, MotionConfig } from 'motion/react'
 import { fetchModel } from './api'
+import { loadBackground, nextBackground, saveBackground } from './backgrounds'
 import Assumptions from './components/Assumptions'
+import { Background, BackgroundButton } from './components/Background'
 import { Card, Reveal } from './components/Card'
 import HistoryTable from './components/HistoryTable'
 import Methodology from './components/Methodology'
@@ -23,6 +25,7 @@ const EDIT_DELAY_MS = 500 // wait this long after you stop typing before recalcu
 
 function App() {
   const [page, setPage] = useState(pageFromAddress)
+  const [background, setBackground] = useState(loadBackground)
   const [ticker, setTicker] = useState(null)
   const [runId, setRunId] = useState(0) // bumps on every "Run model", even for the same ticker
   const [drafts, setDrafts] = useState({}) // what you've typed in the assumption boxes, in %
@@ -99,6 +102,12 @@ function App() {
     setError(null)
   }
 
+  function switchBackground() {
+    const next = nextBackground(background)
+    setBackground(next)
+    saveBackground(next)
+  }
+
   function changeDraft(name, text) {
     setDrafts((current) => {
       const next = { ...current }
@@ -127,16 +136,20 @@ function App() {
 
   return (
     <MotionConfig reducedMotion="user">
+      <Background id={background} />
       <div className="relative min-h-screen overflow-x-hidden">
-        {/* soft spotlight glow behind the heading */}
-        <div aria-hidden="true" className="glow top-[-120px] left-1/2 h-[380px] w-[720px] max-w-[90vw] -translate-x-1/2 bg-gradient-to-r from-blue/25 to-blue/10" />
+        {/* soft spotlight glow behind the heading (the photo gives enough color when one is on) */}
+        {background === 'plain' && (
+          <div aria-hidden="true" className="glow top-[-120px] left-1/2 h-[380px] w-[720px] max-w-[90vw] -translate-x-1/2 bg-gradient-to-r from-blue/25 to-blue/10" />
+        )}
 
         <main className="relative mx-auto max-w-5xl space-y-6 px-4 py-6 sm:py-8">
-          <nav className="flex items-center justify-between text-sm">
-            <span className="font-medium text-neutral-300">Market Research</span>
-            <div className="flex gap-1">
+          <nav className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <span className="glass rounded-full px-4 py-1.5 font-medium text-neutral-200">Market Research</span>
+            <div className="glass flex flex-wrap items-center gap-1 rounded-full p-1">
               {navLink('model', 'Model')}
               {navLink('methodology', 'Methodology')}
+              <BackgroundButton id={background} onClick={switchBackground} />
             </div>
           </nav>
 
