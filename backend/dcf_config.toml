@@ -18,7 +18,7 @@ growth_floor = -0.05        # historical growth is capped to this range...
 growth_cap = 0.25
 growth_end = 0.03           # ...and fades to this by the last forecast year
 long_term_growth = 0.025    # growth after year 5 (terminal value)
-long_term_growth_source = "Default of 2.5%, roughly long-run US inflation plus a little real growth"
+long_term_growth_source = "Roughly long-run US inflation plus a little real growth"
 statutory_tax_rate = 0.21   # US federal rate, used when the company's own tax rate isn't meaningful
 
 [industry_warnings]

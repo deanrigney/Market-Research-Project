@@ -1,5 +1,22 @@
 @import "tailwindcss";
 
+/* Design tokens: the colors and font used everywhere, set in one place.
+   Each becomes a Tailwind class, e.g. --color-surface -> bg-surface, --color-line -> border-line. */
+@theme {
+  /* To change the font later, edit this one line. */
+  --font-sans: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+
+  --color-ink: #0e0e12;        /* page background: near-black with a hint of blue */
+  --color-surface: #16161b;    /* cards */
+  --color-surface-2: #1e1e24;  /* inputs, formula boxes, highlighted rows */
+  --color-line: rgb(255 255 255 / 0.07); /* subtle borders and dividers */
+  --color-muted: #8d8d97;      /* secondary text */
+  --color-up: #4ade80;         /* green: only for "up" */
+  --color-down: #f87171;       /* red: only for "down" */
+  --color-lavender: #b9a7f5;   /* gradient start */
+  --color-peach: #f2a984;      /* gradient end */
+}
+
 /* Dark page everywhere. color-scheme tells the browser to draw its own parts
    (input boxes, number arrows, scrollbars) in dark mode too. */
 :root {
@@ -7,6 +24,41 @@
 }
 
 body {
-  background-color: var(--color-neutral-950);
+  background-color: var(--color-ink);
   color: var(--color-neutral-100);
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Soft lavender -> warm orange text, used only on each page's main heading. */
+.text-gradient {
+  background: linear-gradient(90deg, var(--color-lavender), var(--color-peach));
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+/* A soft spotlight glow placed behind key content. */
+.glow {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(80px);
+  pointer-events: none;
+}
+
+/* Loading placeholder blocks with a gentle shimmer. */
+.skeleton {
+  border-radius: 0.5rem;
+  background: linear-gradient(90deg, var(--color-surface-2) 0%, #2a2a32 50%, var(--color-surface-2) 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+/* Respect "reduce motion": no shimmer. */
+@media (prefers-reduced-motion: reduce) {
+  .skeleton { animation: none; }
 }

@@ -1,25 +1,28 @@
 import { DEBT_METHODS, countMillions, fiscalYear, millions, percent, perShare } from '../format'
+import { Card, SwipeHint } from './Card'
 
 function Step({ number, title, children }) {
   return (
-    <div className="border-t border-neutral-800 pt-4">
-      <h3 className="font-semibold">
-        <span className="text-neutral-400">Step {number}.</span> {title}
-      </h3>
-      <div className="mt-2 space-y-2 text-sm text-neutral-300">{children}</div>
+    <div className="flex gap-4 border-t border-line pt-5">
+      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-line bg-surface-2 text-xs font-semibold text-neutral-300">
+        {number}
+      </div>
+      <div className="min-w-0 flex-1">
+        <h3 className="font-semibold">{title}</h3>
+        <div className="mt-2 space-y-2.5 text-sm text-neutral-300">{children}</div>
+      </div>
     </div>
   )
 }
 
-// A formula line in monospace so the numbers line up.
+// A formula line in monospace so the numbers line up. Wraps on phones, one line on wider screens.
 function Formula({ children }) {
   return (
-    <p className="overflow-x-auto rounded bg-neutral-900 px-3 py-2 font-mono text-xs whitespace-nowrap text-neutral-100">
+    <p className="overflow-x-auto rounded-lg border border-line bg-surface-2 px-3 py-2 font-mono text-xs leading-relaxed break-words text-neutral-100 sm:whitespace-nowrap">
       {children}
     </p>
   )
 }
-
 export default function Walkthrough({ result }) {
   const { forecast, discount_rate: dr, cost_of_debt: cod, terminal, valuation: v, assumptions } = result
   const rate = assumptions.discount_rate.value
@@ -30,10 +33,12 @@ export default function Walkthrough({ result }) {
   const rateEdited = assumptions.discount_rate.source === 'Your input'
 
   return (
-    <section className="space-y-4 rounded border border-neutral-800 p-4">
-      <div>
+    <Card className="relative space-y-5 overflow-hidden">
+      {/* soft spotlight behind the walkthrough */}
+      <div aria-hidden="true" className="glow -top-24 left-1/2 h-48 w-2/3 -translate-x-1/2 bg-lavender/10" />
+      <div className="relative">
         <h2 className="text-lg font-semibold">How we got this number</h2>
-        <p className="text-sm text-neutral-400">
+        <p className="text-sm text-muted">
           Five steps, using {result.company.name}'s real numbers. Edit an assumption above and watch each step change.
         </p>
       </div>
@@ -53,7 +58,7 @@ export default function Walkthrough({ result }) {
         <div className="overflow-x-auto">
           <table className="w-full text-xs tabular-nums">
             <thead>
-              <tr className="text-neutral-400">
+              <tr className="text-muted">
                 <th className="py-1 pr-3 text-left font-normal">Year</th>
                 {['Growth', 'Revenue', 'Operating income', 'Tax', 'D&A', 'Capex', 'Free cash flow'].map((h) => (
                   <th key={h} className="px-2 py-1 text-right font-normal whitespace-nowrap">{h}</th>
@@ -62,7 +67,7 @@ export default function Walkthrough({ result }) {
             </thead>
             <tbody>
               {forecast.map((row) => (
-                <tr key={row.year} className="border-t border-neutral-800">
+                <tr key={row.year} className="border-t border-line">
                   <td className="py-1 pr-3">{row.year}</td>
                   <td className="px-2 py-1 text-right">{percent(row.growth, 2)}</td>
                   <td className="px-2 py-1 text-right">{millions(row.revenue)}</td>
@@ -76,6 +81,7 @@ export default function Walkthrough({ result }) {
             </tbody>
           </table>
         </div>
+        <SwipeHint />
       </Step>
 
       <Step number={2} title="Discount each year back to today">
@@ -98,7 +104,7 @@ export default function Walkthrough({ result }) {
               Cost of debt: {percent(dr.risk_free_rate, 2)} + {percent(cod.spread, 2)} spread = {percent(cod.pre_tax_kd, 2)},
               after tax {percent(cod.after_tax_kd, 2)}
             </Formula>
-            <p className="text-xs text-neutral-400">
+            <p className="text-xs text-muted">
               Spread from {DEBT_METHODS[cod.method_used]}
               {cod.rating && ` (${cod.rating}`}
               {cod.coverage_ratio !== null && `, coverage ${cod.coverage_ratio.toFixed(1)}×`}
@@ -108,7 +114,7 @@ export default function Walkthrough({ result }) {
             <Formula>
               WACC: {percent(dr.equity_weight)} × {percent(dr.cost_of_equity, 2)} + {percent(dr.debt_weight)} × {percent(dr.after_tax_cost_of_debt, 2)} = {percent(dr.wacc, 2)}
             </Formula>
-            <p className="text-xs text-neutral-400">
+            <p className="text-xs text-muted">
               Weights: market cap {millions(dr.market_cap)} vs. debt {millions(dr.debt)}.
             </p>
           </>
@@ -116,7 +122,7 @@ export default function Walkthrough({ result }) {
         <div className="overflow-x-auto">
           <table className="w-full text-xs tabular-nums">
             <thead>
-              <tr className="text-neutral-400">
+              <tr className="text-muted">
                 <th className="py-1 pr-3 text-left font-normal">Year</th>
                 <th className="px-2 py-1 text-right font-normal">Free cash flow</th>
                 <th className="px-2 py-1 text-right font-normal whitespace-nowrap">÷ (1 + {percent(rate, 2)})^year</th>
@@ -125,20 +131,21 @@ export default function Walkthrough({ result }) {
             </thead>
             <tbody>
               {forecast.map((row) => (
-                <tr key={row.year} className="border-t border-neutral-800">
+                <tr key={row.year} className="border-t border-line">
                   <td className="py-1 pr-3">{row.year}</td>
                   <td className="px-2 py-1 text-right">{millions(row.free_cash_flow)}</td>
                   <td className="px-2 py-1 text-right">× {row.discount_factor.toFixed(4)}</td>
                   <td className="px-2 py-1 text-right">{millions(row.present_value)}</td>
                 </tr>
               ))}
-              <tr className="border-t border-neutral-700 font-medium text-neutral-100">
+              <tr className="border-t border-line font-medium text-neutral-100">
                 <td className="py-1 pr-3" colSpan={3}>Total for years 1–5</td>
                 <td className="px-2 py-1 text-right">{millions(v.sum_pv_cash_flows)}</td>
               </tr>
             </tbody>
           </table>
         </div>
+        <SwipeHint />
       </Step>
 
       <Step number={3} title="Add the terminal value (all years after year 5)">
@@ -186,6 +193,6 @@ export default function Walkthrough({ result }) {
           </p>
         )}
       </Step>
-    </section>
+    </Card>
   )
 }

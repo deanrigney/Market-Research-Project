@@ -1,6 +1,7 @@
 import { useState } from 'react'
 
-// The ticker box. Calls onSubmit("AAPL") when you press Enter or click the button.
+// The ticker box: a pill with the run button inside it.
+// Calls onSubmit("AAPL") when you press Enter or click the arrow.
 export default function TickerForm({ onSubmit, busy }) {
   const [text, setText] = useState('')
 
@@ -11,22 +12,29 @@ export default function TickerForm({ onSubmit, busy }) {
   }
 
   return (
-    <form onSubmit={handleSubmit} className="flex gap-2">
+    <form
+      onSubmit={handleSubmit}
+      className="flex w-full max-w-md items-center rounded-full border border-line bg-surface-2/80 py-1.5 pr-1.5 pl-5 shadow-lg shadow-black/30 focus-within:border-lavender/40"
+    >
       <label htmlFor="ticker" className="sr-only">Ticker</label>
       <input
         id="ticker"
         value={text}
         onChange={(event) => setText(event.target.value)}
-        placeholder="Ticker, e.g. AAPL"
+        placeholder="Enter a ticker, e.g. AAPL"
         autoComplete="off"
-        className="w-full max-w-xs rounded border border-neutral-700 bg-neutral-900 px-3 py-2 uppercase placeholder:normal-case"
+        spellCheck="false"
+        className="min-w-0 flex-1 bg-transparent py-1.5 uppercase outline-none placeholder:text-muted placeholder:normal-case"
       />
       <button
         type="submit"
         disabled={busy || !text.trim()}
-        className="rounded bg-neutral-100 px-4 py-2 font-medium text-neutral-950 disabled:opacity-50"
+        aria-label="Run model"
+        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-neutral-100 text-ink transition hover:bg-white disabled:opacity-40"
       >
-        Run model
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2" className="h-4 w-4" aria-hidden="true">
+          <path d="M4 10h12M11 5l5 5-5 5" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
       </button>
     </form>
   )

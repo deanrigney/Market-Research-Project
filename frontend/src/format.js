@@ -9,6 +9,12 @@ export function millions(value) {
   return `${value < 0 ? '−' : ''}$${text}M`
 }
 
+// Dollars in billions: 5000000000 -> "$5B"
+export function billions(value) {
+  if (value === null || value === undefined) return MISSING
+  return `$${(value / 1e9).toLocaleString('en-US', { maximumFractionDigits: 1 })}B`
+}
+
 // Counts in millions, no $ sign: 15005000000 -> "15,005M"
 export function countMillions(value) {
   if (value === null || value === undefined) return MISSING

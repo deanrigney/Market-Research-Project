@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react'
-import { DEBT_METHODS, millions, percent } from '../format'
+import { DEBT_METHODS, billions, percent } from '../format'
+import { Card } from './Card'
 
 // Reference page: how the whole model works. Every number comes from dcf_config.toml
 // (via /api/methodology), so this page can't fall out of date with the settings.
 
 function Section({ title, children }) {
   return (
-    <section className="space-y-2 rounded border border-neutral-800 p-4">
+    <Card className="space-y-3">
       <h2 className="text-lg font-semibold">{title}</h2>
-      <div className="space-y-2 text-sm text-neutral-300">{children}</div>
-    </section>
+      <div className="space-y-2.5 text-sm leading-relaxed text-neutral-300">{children}</div>
+    </Card>
   )
 }
 
@@ -19,7 +20,7 @@ function SpreadTable({ title, rows }) {
       <h4 className="mb-1 font-medium text-neutral-100">{title}</h4>
       <table className="text-xs tabular-nums">
         <thead>
-          <tr className="text-neutral-400">
+          <tr className="text-muted">
             <th className="py-1 pr-4 text-left font-normal">Interest coverage</th>
             <th className="py-1 pr-4 text-left font-normal">Rating</th>
             <th className="py-1 text-right font-normal">Spread</th>
@@ -32,7 +33,7 @@ function SpreadTable({ title, rows }) {
               : upper === null ? `${row.min_coverage} and up`
               : `${row.min_coverage} to ${upper}`
             return (
-              <tr key={row.rating} className="border-t border-neutral-800">
+              <tr key={row.rating} className="border-t border-line">
                 <td className="py-1 pr-4">{range}</td>
                 <td className="py-1 pr-4">{row.rating}</td>
                 <td className="py-1 text-right">{percent(row.spread, 2)}</td>
@@ -63,16 +64,22 @@ export default function Methodology({ lastResult }) {
     return () => controller.abort()
   }, [])
 
-  if (error) return <p className="text-red-300">{error}</p>
-  if (!data) return <p className="text-neutral-400">Loading methodology…</p>
+  const header = (
+    <header className="space-y-3 pt-6 pb-2 text-center">
+      <h1 className="text-gradient text-4xl font-bold tracking-tight sm:text-5xl">Methodology</h1>
+      {!data && !error && <p className="text-muted">Loading…</p>}
+    </header>
+  )
+  if (error) return <div className="space-y-5">{header}<Card><p className="text-down">{error}</p></Card></div>
+  if (!data) return header
 
   const { market, forecast, cost_of_debt: cod, warnings, industry_warnings: industry } = data.config
 
   return (
     <div className="space-y-5">
-      <header className="space-y-1">
-        <h1 className="text-3xl font-semibold">Methodology</h1>
-        <p className="text-neutral-400">
+      <header className="space-y-3 pt-6 pb-2 text-center">
+        <h1 className="text-gradient text-4xl font-bold tracking-tight sm:text-5xl">Methodology</h1>
+        <p className="mx-auto max-w-2xl text-muted">
           How the Model Builder turns SEC filings into a value per share. Every number on this page is read from
           the model's settings file (backend/dcf_config.toml), so it always matches what the model uses.
         </p>
@@ -127,12 +134,11 @@ export default function Methodology({ lastResult }) {
           The same margin is used in every forecast year.</p>
         <p>
           <strong>Discount rate (WACC).</strong> Default: the weighted average cost of capital, described below. If the
-          stock has no beta, the discount rate is {percent(market.fallback_discount_rate, 0)}
-          ({market.fallback_discount_rate_source.toLowerCase()}).
+          stock has no beta, the discount rate is {percent(market.fallback_discount_rate, 0)}.
         </p>
         <p><strong>Long-term growth.</strong> Default: {percent(forecast.long_term_growth, 1)}. {forecast.long_term_growth_source}.
           It must stay below the discount rate, or the terminal value formula breaks.</p>
-        <p className="text-neutral-400">
+        <p className="text-muted">
           Not editable in v1, taken from the last 3 years of history: tax rate (total tax ÷ total pre-tax income; if
           that isn't meaningful because of losses, the {percent(forecast.statutory_tax_rate, 0)} US federal rate),
           D&A as % of revenue, and capex as % of revenue.
@@ -141,7 +147,7 @@ export default function Methodology({ lastResult }) {
 
       <Section title="The discount rate">
         <p>The WACC blends what shareholders and lenders expect, weighted by how much of each the company uses:</p>
-        <p className="rounded bg-neutral-900 px-3 py-2 font-mono text-xs">
+        <p className="rounded-lg border border-line bg-surface-2 px-3 py-2 font-mono text-xs">
           WACC = equity weight × cost of equity + debt weight × after-tax cost of debt
         </p>
         <p>Equity is weighted at market value (price × diluted shares) and debt at book value from the balance sheet.</p>
@@ -167,7 +173,7 @@ export default function Methodology({ lastResult }) {
           <li><strong>Actual rating:</strong> if you list one in backend/{cod.ratings_file} (e.g. <code>AAPL,AA+</code>). Ratings
             the table skips (AA+, BBB−) are priced at the base grade (AA, BBB) and flagged.</li>
           <li><strong>Synthetic rating:</strong> interest coverage = operating income ÷ interest expense, looked up in the tables
-            below. Companies with a market cap of {millions(cod.large_cap_threshold)} or more use the large-company table.</li>
+            below. Companies with a market cap of {billions(cod.large_cap_threshold)} or more use the large-company table.</li>
           <li><strong>Fallbacks</strong> when coverage can't be measured: cash larger than debt → {percent(cod.moderate_spread, 0)} spread;
             operating income zero or negative → the lowest bucket, flagged for review; profitable but no recent interest
             expense → {percent(cod.moderate_spread, 0)} spread, flagged.</li>
@@ -180,9 +186,9 @@ export default function Methodology({ lastResult }) {
             from the rate used, it's flagged. It never changes the rate.</li>
           <li>ETFs are skipped: a fund has no cost of debt of its own.</li>
         </ul>
-        <p className="text-neutral-400">Source of the tables: {cod.table_source}.</p>
+        <p className="text-muted">Source of the tables: {cod.table_source}.</p>
         <div className="grid gap-4 sm:grid-cols-2">
-          <SpreadTable title={`Large companies (${millions(cod.large_cap_threshold)}+ market cap)`} rows={cod.large_cap_table} />
+          <SpreadTable title={`Large companies (${billions(cod.large_cap_threshold)}+ market cap)`} rows={cod.large_cap_table} />
           <SpreadTable title="Smaller and riskier companies" rows={cod.small_cap_table} />
         </div>
       </Section>

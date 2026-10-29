@@ -1,4 +1,5 @@
 import { percent } from '../format'
+import { Card } from './Card'
 
 // One plain-English sentence per assumption.
 const EXPLAIN = {
@@ -27,20 +28,30 @@ const FIXED = [
 // drafts: what you've typed, e.g. {discount_rate: "8.5"}. onDraftChange(name, text or null).
 export default function Assumptions({ assumptions, drafts, onDraftChange }) {
   return (
-    <section className="rounded border border-neutral-800 p-4">
+    <Card>
       <h2 className="text-lg font-semibold">Assumptions</h2>
-      <p className="text-sm text-neutral-400">Edit any of these four; the value updates automatically.</p>
+      <p className="text-sm text-muted">Edit any of these four; the value updates automatically.</p>
 
-      <div className="mt-3 grid gap-4 sm:grid-cols-2">
+      <div className="mt-5 grid gap-5 sm:grid-cols-2">
         {EDITABLE.map(([name, label]) => {
           const assumption = assumptions[name]
           // The default is what the model picked before your edit.
           const defaultValue = assumption.default ?? assumption.value
           const edited = drafts[name] !== undefined
           return (
-            <div key={name}>
-              <label htmlFor={name} className="font-medium">{label}</label>
-              <div className="mt-1 flex items-center gap-2">
+            <div key={name} className="rounded-xl border border-line bg-surface-2/40 p-4">
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor={name} className="font-medium">{label}</label>
+                {edited && (
+                  <button
+                    onClick={() => onDraftChange(name, null)}
+                    className="rounded-full border border-line px-2.5 py-0.5 text-xs text-neutral-300 transition hover:bg-surface-2"
+                  >
+                    Reset to {percent(defaultValue, 2)}
+                  </button>
+                )}
+              </div>
+              <div className="mt-2 flex items-center gap-2">
                 <input
                   id={name}
                   type="number"
@@ -48,17 +59,14 @@ export default function Assumptions({ assumptions, drafts, onDraftChange }) {
                   inputMode="decimal"
                   value={edited ? drafts[name] : (defaultValue * 100).toFixed(2)}
                   onChange={(event) => onDraftChange(name, event.target.value)}
-                  className="w-28 rounded border border-neutral-700 bg-neutral-900 px-2 py-1 text-right tabular-nums"
+                  className={`w-28 rounded-lg border bg-surface-2 px-3 py-1.5 text-right text-lg tabular-nums outline-none focus:border-lavender/50 ${
+                    edited ? 'border-lavender/40' : 'border-line'
+                  }`}
                 />
-                <span>%</span>
-                {edited && (
-                  <button onClick={() => onDraftChange(name, null)} className="text-sm text-sky-400 underline">
-                    reset to {percent(defaultValue, 2)}
-                  </button>
-                )}
+                <span className="text-muted">%</span>
               </div>
-              <p className="mt-1 text-sm text-neutral-300">{EXPLAIN[name]}</p>
-              <p className="text-xs text-neutral-400">
+              <p className="mt-2 text-sm text-neutral-300">{EXPLAIN[name]}</p>
+              <p className="mt-1 text-xs text-muted">
                 {edited && 'Using your input. '}
                 Default {percent(defaultValue, 2)}: {assumption.default_source ?? assumption.source}
               </p>
@@ -67,15 +75,17 @@ export default function Assumptions({ assumptions, drafts, onDraftChange }) {
         })}
       </div>
 
-      <h3 className="mt-5 font-medium">From history (not editable in v1)</h3>
-      <ul className="mt-1 space-y-2 text-sm">
+      <h3 className="mt-6 text-sm font-medium text-neutral-300">From history (not editable in v1)</h3>
+      <ul className="mt-2 divide-y divide-line text-sm">
         {FIXED.map(([name, label]) => (
-          <li key={name}>
-            <span className="tabular-nums">{label}: <strong>{percent(assumptions[name].value)}</strong></span>
-            <span className="text-neutral-400"> ({assumptions[name].source}). {EXPLAIN[name]}</span>
+          <li key={name} className="flex flex-col gap-0.5 py-2 sm:flex-row sm:gap-3">
+            <span className="shrink-0 tabular-nums sm:w-56">
+              {label}: <strong>{percent(assumptions[name].value)}</strong>
+            </span>
+            <span className="text-muted">{assumptions[name].source}. {EXPLAIN[name]}</span>
           </li>
         ))}
       </ul>
-    </section>
+    </Card>
   )
 }

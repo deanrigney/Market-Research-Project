@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
-import { motion, MotionConfig } from 'motion/react'
+import { AnimatePresence, motion, MotionConfig } from 'motion/react'
 import { fetchModel } from './api'
 import Assumptions from './components/Assumptions'
+import { Card, Reveal } from './components/Card'
 import HistoryTable from './components/HistoryTable'
 import Methodology from './components/Methodology'
 import ResultCard from './components/ResultCard'
@@ -113,79 +114,134 @@ function App() {
     if (Number.isFinite(price) && price > 0) setManualPrice(price)
   }
 
+  const navLink = (target, label) => (
+    <a
+      href={target === 'model' ? '#' : `#${target}`}
+      className={`rounded-full px-3 py-1 transition ${
+        page === target ? 'bg-surface-2 text-neutral-100' : 'text-muted hover:text-neutral-200'
+      }`}
+    >
+      {label}
+    </a>
+  )
+
   return (
     <MotionConfig reducedMotion="user">
-      <main className="mx-auto min-h-screen max-w-5xl space-y-5 px-4 py-8">
-        <nav className="flex gap-4 text-sm">
-          <a href="#" className={page === 'model' ? 'text-neutral-100' : 'text-neutral-400 hover:text-neutral-200'}>Model</a>
-          <a href="#methodology" className={page === 'methodology' ? 'text-neutral-100' : 'text-neutral-400 hover:text-neutral-200'}>Methodology</a>
-        </nav>
+      <div className="relative min-h-screen overflow-x-hidden">
+        {/* soft spotlight glow behind the heading */}
+        <div aria-hidden="true" className="glow top-[-120px] left-1/2 h-[380px] w-[720px] max-w-[90vw] -translate-x-1/2 bg-gradient-to-r from-lavender/15 to-peach/10" />
 
-        {page === 'methodology' ? (
-          <Methodology lastResult={result} />
-        ) : (
-        <>
-        <header className="space-y-1">
-          <h1 className="text-3xl font-semibold">Model Builder</h1>
-          <p className="text-neutral-400">
-            A simple 5-year DCF built from SEC filings. <a href="#methodology" className="text-sky-400 underline">How it works</a>
-          </p>
-        </header>
+        <main className="relative mx-auto max-w-5xl space-y-6 px-4 py-6 sm:py-8">
+          <nav className="flex items-center justify-between text-sm">
+            <span className="font-medium text-neutral-300">Market Research</span>
+            <div className="flex gap-1">
+              {navLink('model', 'Model')}
+              {navLink('methodology', 'Methodology')}
+            </div>
+          </nav>
 
-        <TickerForm onSubmit={runTicker} busy={loading && !result} />
+          <AnimatePresence mode="wait">
+            {page === 'methodology' ? (
+              <Reveal key="methodology">
+                <Methodology lastResult={result} />
+              </Reveal>
+            ) : (
+              <Reveal key="model" className="space-y-6">
+                <header className="flex flex-col items-center gap-4 pt-6 pb-2 text-center">
+                  <h1 className="text-gradient text-4xl font-bold tracking-tight sm:text-5xl">Model Builder</h1>
+                  <p className="max-w-xl text-muted">
+                    A simple 5-year DCF built from SEC filings, with every number traced to its source.{' '}
+                    <a href="#methodology" className="text-neutral-200 underline-offset-2 hover:underline">How it works</a>
+                  </p>
+                  <TickerForm onSubmit={runTicker} busy={loading && !result} />
+                </header>
 
-        {loading && !result && <p className="text-neutral-400">Loading {ticker}…</p>}
+                <AnimatePresence mode="wait">
+                  {error && (
+                    <Reveal key={`error-${error.message}`}>
+                      <section className="rounded-2xl border border-down/20 bg-down/[0.05] p-5 sm:p-6">
+                        <p className="text-red-200">{error.message}</p>
+                        {error.code === 'price_unavailable' && (
+                          <form onSubmit={submitPrice} className="mt-4 flex flex-wrap items-center gap-2">
+                            <label htmlFor="price" className="text-sm text-neutral-300">Share price ($)</label>
+                            <input
+                              id="price"
+                              type="number"
+                              step="0.01"
+                              min="0"
+                              inputMode="decimal"
+                              value={priceText}
+                              onChange={(event) => setPriceText(event.target.value)}
+                              className="w-28 rounded-lg border border-line bg-surface-2 px-3 py-1.5 text-right tabular-nums outline-none focus:border-lavender/50"
+                            />
+                            <button type="submit" className="rounded-full bg-neutral-100 px-4 py-1.5 text-sm font-medium text-ink transition hover:bg-white">
+                              Use price
+                            </button>
+                          </form>
+                        )}
+                      </section>
+                    </Reveal>
+                  )}
+                </AnimatePresence>
 
-        {error && (
-          <section className="rounded border border-red-800 bg-red-950/40 p-4 text-red-200">
-            <p>{error.message}</p>
-            {error.code === 'price_unavailable' && (
-              <form onSubmit={submitPrice} className="mt-3 flex items-center gap-2">
-                <label htmlFor="price">Share price ($)</label>
-                <input
-                  id="price"
-                  type="number"
-                  step="0.01"
-                  min="0"
-                  inputMode="decimal"
-                  value={priceText}
-                  onChange={(event) => setPriceText(event.target.value)}
-                  className="w-28 rounded border border-neutral-700 bg-neutral-900 px-2 py-1 text-right text-neutral-100"
-                />
-                <button type="submit" className="rounded bg-neutral-100 px-3 py-1 text-neutral-950">Use price</button>
-              </form>
+                <AnimatePresence mode="wait">
+                  {result ? (
+                    <Reveal key={result.company.ticker}>
+                      <motion.div animate={{ opacity: loading ? 0.65 : 1 }} transition={{ duration: 0.2 }} className="space-y-6">
+                        <ResultCard company={result.company} price={result.price} valuation={result.valuation} updating={loading} />
+                        <Warnings industryWarning={result.industry_warning} warnings={result.warnings} />
+                        <Assumptions assumptions={result.assumptions} drafts={drafts} onDraftChange={changeDraft} />
+                        <Walkthrough result={result} />
+                        <HistoryTable history={result.history} cik={result.company.cik} fcfNote={result.history_fcf_note} />
+                        <section className="px-1 text-sm text-muted">
+                          <h2 className="font-medium text-neutral-300">Limitations</h2>
+                          <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                            {result.notes.map((note) => <li key={note}>{note}</li>)}
+                          </ul>
+                        </section>
+                      </motion.div>
+                    </Reveal>
+                  ) : loading ? (
+                    <Reveal key="loading">
+                      <LoadingCard ticker={ticker} />
+                    </Reveal>
+                  ) : !error ? (
+                    <Reveal key="empty">
+                      <Card className="text-center">
+                        <p className="text-neutral-200">Type a ticker above to build a DCF from the company's 10-K filings.</p>
+                        <p className="mt-1 text-sm text-muted">For example AAPL, MSFT or KO.</p>
+                      </Card>
+                    </Reveal>
+                  ) : null}
+                </AnimatePresence>
+              </Reveal>
             )}
-          </section>
-        )}
+          </AnimatePresence>
 
-        {result && (
-          <motion.div
-            key={result.company.ticker}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: loading ? 0.6 : 1 }}
-            transition={{ duration: 0.3 }}
-            className="space-y-5"
-          >
-            {loading && <p className="text-sm text-neutral-400">Updating…</p>}
-            <ResultCard company={result.company} price={result.price} valuation={result.valuation} />
-            <Warnings industryWarning={result.industry_warning} warnings={result.warnings} />
-            <Assumptions assumptions={result.assumptions} drafts={drafts} onDraftChange={changeDraft} />
-            <Walkthrough result={result} />
-            <HistoryTable history={result.history} cik={result.company.cik} fcfNote={result.history_fcf_note} />
-            <section className="text-sm text-neutral-400">
-              <h2 className="font-medium text-neutral-300">Limitations</h2>
-              <ul className="list-disc pl-5">
-                {result.notes.map((note) => <li key={note}>{note}</li>)}
-              </ul>
-            </section>
-          </motion.div>
-        )}
-        </>
-        )}
-
-        <footer className="border-t border-neutral-800 pt-4 text-sm text-neutral-400">{DISCLAIMER}</footer>
-      </main>
+          <footer className="border-t border-line pt-5 pb-4 text-center text-xs text-muted">{DISCLAIMER}</footer>
+        </main>
+      </div>
     </MotionConfig>
+  )
+}
+
+// Grey shimmering blocks in the shape of the result card while the first answer loads.
+function LoadingCard({ ticker }) {
+  return (
+    <Card aria-busy="true">
+      <p className="sr-only">Loading {ticker}…</p>
+      <div className="skeleton h-6 w-48" />
+      <div className="mt-6 grid gap-6 sm:grid-cols-3">
+        {[0, 1, 2].map((i) => (
+          <div key={i} className="space-y-2">
+            <div className="skeleton h-4 w-28" />
+            <div className="skeleton h-10 w-36" />
+          </div>
+        ))}
+      </div>
+      <div className="skeleton mt-6 h-3 w-2/3" />
+      <p className="mt-4 text-sm text-muted">Pulling {ticker}'s filings from SEC EDGAR…</p>
+    </Card>
   )
 }
 
