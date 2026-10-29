@@ -21,6 +21,15 @@ long_term_growth = 0.025    # growth after year 5 (terminal value)
 long_term_growth_source = "Default of 2.5%, roughly long-run US inflation plus a little real growth"
 statutory_tax_rate = 0.21   # US federal rate, used when the company's own tax rate isn't meaningful
 
+[industry_warnings]
+# A standard DCF gives poor answers for these, so the result comes with a warning.
+# SIC codes come from EDGAR; each range is [lowest, highest].
+kinds = [
+    { name = "bank", sic_ranges = [[6000, 6099]], why = "For banks, debt is raw material rather than financing, so free cash flow and debt don't mean what this model assumes." },
+    { name = "insurer", sic_ranges = [[6300, 6399], [6411, 6411]], why = "Insurers' cash flows depend on premiums, claims and investments, which this model doesn't capture." },
+    { name = "REIT", sic_ranges = [[6798, 6798]], why = "REITs are usually valued on funds from operations (FFO) and property values, not this kind of DCF." },
+]
+
 [warnings]
 # Warn when more than this share of enterprise value comes from the terminal value.
 terminal_share = 0.75
