@@ -86,6 +86,14 @@ SHORT_TERM_DEBT_PART_TAGS = [["CommercialPaper"], ["OtherShortTermBorrowings"]]
 # If a company reports no single D&A total (Microsoft, for example), add these two up.
 DA_PART_TAGS = [["Depreciation"], ["AmortizationOfIntangibleAssets"]]
 
+# If a company reports no operating income line (Nike, for example), build it as
+# gross profit - operating expenses. Use the operating-expenses total if there is one,
+# otherwise SG&A, minus R&D too if it's reported separately.
+GROSS_PROFIT_TAGS = ["GrossProfit"]
+OPERATING_EXPENSES_TOTAL_TAGS = ["OperatingExpenses"]
+SGA_TAGS = ["SellingGeneralAndAdministrativeExpense"]
+RND_TAGS = ["ResearchAndDevelopmentExpense", "ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost"]
+
 SHARE_ITEMS = {"diluted_shares"}  # measured in shares, not dollars
 
 ITEM_ORDER = [
@@ -282,6 +290,28 @@ def _depreciation_amortization(facts, end_date):
     )
 
 
+def _operating_income(facts, end_date):
+    """Operating income, or gross profit - operating expenses if there's no operating income line."""
+    reported = _pick(facts, FLOW_TAGS["operating_income"], True, end_date)
+    if reported is not None:
+        return reported
+
+    gross_profit = _pick(facts, GROSS_PROFIT_TAGS, True, end_date)
+    expenses = [_pick(facts, OPERATING_EXPENSES_TOTAL_TAGS, True, end_date)]
+    if expenses[0] is None:
+        expenses = [_pick(facts, SGA_TAGS, True, end_date), _pick(facts, RND_TAGS, True, end_date)]
+    expenses = [part for part in expenses if part is not None]
+    if gross_profit is None or not expenses:
+        return None
+
+    return {
+        "value": gross_profit["value"] - sum(part["value"] for part in expenses),
+        "tag": " − ".join(part["tag"] for part in [gross_profit, *expenses]),
+        "components": [gross_profit, *expenses],
+        "note": "No operating income line reported, so this is gross profit minus operating expenses.",
+    }
+
+
 def _fiscal_year_ends(facts):
     """The period end dates of the company's fiscal years, oldest first."""
     end_dates = set()
@@ -304,6 +334,7 @@ def extract_financials(facts):
             items[item] = _pick(facts, tags, True, end_date, unit)
         for item, tags in INSTANT_TAGS.items():
             items[item] = _pick(facts, tags, False, end_date)
+        items["operating_income"] = _operating_income(facts, end_date)
         items["depreciation_amortization"] = _depreciation_amortization(facts, end_date)
         items["total_debt"] = _total_debt(facts, end_date)
         years.append({"fiscal_year_end": end_date, "items": items})

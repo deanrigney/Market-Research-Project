@@ -122,6 +122,52 @@ def test_da_falls_back_to_depreciation_plus_amortization():
     assert da["tag"] == "Depreciation + AmortizationOfIntangibleAssets"
 
 
+def test_operating_income_from_gross_profit_minus_sga():
+    # Nike reports no operating income line: 22,887 gross profit - 16,576 SG&A = 6,311
+    facts = make_facts({
+        "Revenues": [fact(51362, "2024-05-31", start="2023-06-01")],
+        "GrossProfit": [fact(22887, "2024-05-31", start="2023-06-01")],
+        "SellingGeneralAndAdministrativeExpense": [fact(16576, "2024-05-31", start="2023-06-01")],
+    })
+    op = edgar.extract_financials(facts)[0]["items"]["operating_income"]
+    assert op["value"] == 6311
+    assert op["tag"] == "GrossProfit − SellingGeneralAndAdministrativeExpense"
+
+
+def test_operating_income_fallback_also_subtracts_rnd():
+    # A company reporting SG&A and R&D separately: 500 - 200 - 100 = 200
+    facts = make_facts({
+        "Revenues": [fact(1000, "2024-12-31", start="2024-01-01")],
+        "GrossProfit": [fact(500, "2024-12-31", start="2024-01-01")],
+        "SellingGeneralAndAdministrativeExpense": [fact(200, "2024-12-31", start="2024-01-01")],
+        "ResearchAndDevelopmentExpense": [fact(100, "2024-12-31", start="2024-01-01")],
+    })
+    assert edgar.extract_financials(facts)[0]["items"]["operating_income"]["value"] == 200
+
+
+def test_operating_income_fallback_prefers_expense_total():
+    # OperatingExpenses already includes SG&A and R&D, so only it is subtracted: 500 - 320 = 180
+    facts = make_facts({
+        "Revenues": [fact(1000, "2024-12-31", start="2024-01-01")],
+        "GrossProfit": [fact(500, "2024-12-31", start="2024-01-01")],
+        "OperatingExpenses": [fact(320, "2024-12-31", start="2024-01-01")],
+        "SellingGeneralAndAdministrativeExpense": [fact(200, "2024-12-31", start="2024-01-01")],
+    })
+    assert edgar.extract_financials(facts)[0]["items"]["operating_income"]["value"] == 180
+
+
+def test_reported_operating_income_wins_over_fallback():
+    facts = make_facts({
+        "Revenues": [fact(1000, "2024-12-31", start="2024-01-01")],
+        "OperatingIncomeLoss": [fact(150, "2024-12-31", start="2024-01-01")],
+        "GrossProfit": [fact(500, "2024-12-31", start="2024-01-01")],
+        "SellingGeneralAndAdministrativeExpense": [fact(200, "2024-12-31", start="2024-01-01")],
+    })
+    op = edgar.extract_financials(facts)[0]["items"]["operating_income"]
+    assert op["value"] == 150
+    assert op["tag"] == "OperatingIncomeLoss"
+
+
 # --- Live tests: real EDGAR data (skipped if .env has no SEC_USER_AGENT) ---
 
 needs_sec = pytest.mark.skipif(

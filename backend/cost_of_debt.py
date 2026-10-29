@@ -176,7 +176,7 @@ def estimate_cost_of_debt(ticker, history, market_cap, tax_rate, risk_free_rate,
     else:
         result["method_used"] = "interest_missing_fallback"
         spread = config["moderate_spread"]
-        result["flags"].append("review: company has debt but never reported interest expense")
+        result["flags"].append("review: company has debt but no recent gross interest expense is reported")
 
     # Guardrails: never below the risk-free rate, never more than risk-free + the cap.
     spread = max(spread, 0.0)
