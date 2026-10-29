@@ -25,7 +25,10 @@ ERROR_STATUS = {
 
 class ModelRequest(BaseModel):
     """What the frontend sends to /api/model."""
-    ticker: str = Field(examples=["AAPL"])
+    # The example the /docs page fills in when you click "Try it out".
+    model_config = {"json_schema_extra": {"examples": [{"ticker": "AAPL"}]}}
+
+    ticker: str
     overrides: dict[str, float] = Field(
         default_factory=dict,
         description="Optional edits: revenue_growth, operating_margin, discount_rate, long_term_growth (decimals, 0.05 = 5%)",
