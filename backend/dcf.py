@@ -320,6 +320,7 @@ def run_dcf(company, overrides=None, config=None, ratings=None):
     # Your edits replace the defaults; the default is kept so the UI can show both.
     for name, value in overrides.items():
         assumptions[name]["default"] = assumptions[name]["value"]
+        assumptions[name]["default_source"] = assumptions[name]["source"]
         assumptions[name]["value"] = value
         assumptions[name]["source"] = "Your input"
     for name, assumption in assumptions.items():
