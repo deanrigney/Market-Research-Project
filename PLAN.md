@@ -3,7 +3,7 @@
 ## Roadmap (rough, will change as we learn)
 
 1. **Model Builder v1** ✓ done
-2. **Stock page** ← next: search a ticker, interactive price chart, key stats (52-week high/low, P/E, market cap, ratios). The Model Builder becomes a "Valuation" tab on this page.
+2. **Stock page** ← current: search a ticker, interactive price chart, key stats (52-week high/low, P/E, market cap, ratios). The Model Builder becomes a "Valuation" tab on this page.
 3. News and earnings reports as markers on the price chart.
 4. Model Builder v2 (see "Later" below).
 5. Analyst ratings and an Earnings Reviewer tab.
@@ -52,6 +52,31 @@
 ### Done means
 
 I can type a ticker, see real numbers I can trace to a filing, change the four assumptions and watch the value update, and explain every step of the walkthrough in my own words.
+
+---
+
+## Milestone 2: Stock page
+
+**Goal:** search a company by ticker or name and land on its page: an interactive price chart, key stats with sources, and the Model Builder as a "Valuation" tab.
+
+### Decisions
+
+- **Price history:** FMP free plan, `historical-price-eod/full` (about 5 years of daily open/high/low/close/volume in one call), cached until the next day. Still personal use only; it sits behind the same swappable price module.
+- **Chart library:** TradingView Lightweight Charts: built for financial price charts, handles years of daily data, crosshair built in, and supports markers for Milestone 3. Free (Apache 2.0); show its attribution link on the chart.
+- **P/E:** price ÷ diluted EPS from the latest 10-K, labeled as annual (not trailing 12 months).
+
+### Steps
+
+- [ ] **1. Price history.** `get_price_history(ticker)` in `prices.py` (daily OHLCV, cached for the day) and `GET /api/stock/{ticker}/history`. Tests with fake replies plus one live test.
+- [ ] **2. Key stats.** `GET /api/stock/{ticker}`: name, sector, industry, price and day change, 52-week high/low (calculated from the history), market cap, P/E (latest 10-K diluted EPS; add the EPS tag to the EDGAR extraction), dividend yield, beta. Each stat says where it came from; missing ones show "—".
+- [ ] **3. Search.** `GET /api/search?q=` over the SEC ticker list (cached, no FMP calls), matching ticker or company name. Search box with suggestions as you type, keyboard friendly.
+- [ ] **4. Stock page layout.** Header (name, ticker, price, change pill), stats grid, and Overview | Valuation tabs; the Model Builder moves into Valuation. Addresses like `#/stock/AAPL` and `#/stock/AAPL/valuation` so back and bookmarks work.
+- [ ] **5. Interactive chart.** Lightweight Charts with 1M / 3M / 6M / YTD / 1Y / 5Y ranges, a crosshair showing date and price, green/red by the change over the chosen range, Mavericks colors, works on a phone.
+- [ ] **6. Polish and check.** Loading, empty and error states; phone layout. Check our 52-week high/low against FMP's own range for 5 tickers. Update the README and screenshots.
+
+### Done means
+
+I can search for a company, open its page, see its price history and key stats with sources, switch chart ranges, and open the Valuation tab to run the DCF.
 
 ---
 
