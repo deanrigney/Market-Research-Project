@@ -2,8 +2,8 @@
 
 ## Roadmap (rough, will change as we learn)
 
-1. **Model Builder v1** ← current
-2. Stock page: search a ticker, interactive price chart, key stats (52-week high/low, P/E, market cap, ratios). The Model Builder becomes a "Valuation" tab on this page.
+1. **Model Builder v1** ✓ done
+2. **Stock page** ← next: search a ticker, interactive price chart, key stats (52-week high/low, P/E, market cap, ratios). The Model Builder becomes a "Valuation" tab on this page.
 3. News and earnings reports as markers on the price chart.
 4. Model Builder v2 (see "Later" below).
 5. Analyst ratings and an Earnings Reviewer tab.
@@ -47,7 +47,7 @@
 - [x] **5. Frontend: working version.** Ticker input, history table, assumption inputs with explanations, result card, recalculates when I change an assumption. Plain styling is fine at this step.
 - [x] **6. Walkthrough and Methodology page.** The five-step "How we got this number" section. Plus a Methodology page I can come back to: explains every part of the DCF in plain English, lists the data sources, every config value with its source and date, how cost of debt is chosen (and which method/flags applied to this company), known limitations, and the not-investment-advice note.
 - [x] **7. Polish.** Apply the Fey-inspired design from `CLAUDE.md`: dark theme, glows, gradient heading, fade/blur transitions, loading states, empty and error states, works on a phone.
-- [ ] **8. Check the work.** Run 5 tickers end to end. For each, sanity-check the historical numbers against the 10-K, and confirm the DCF math by hand for one company. Update the README with screenshots and how to run it.
+- [x] **8. Check the work.** Run 5 tickers end to end. For each, sanity-check the historical numbers against the 10-K, and confirm the DCF math by hand for one company. Update the README with screenshots and how to run it.
 
 ### Done means
 
