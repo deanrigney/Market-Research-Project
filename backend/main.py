@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+import prices
 from model import ModelError, build_model, methodology
 
 app = FastAPI(title="Market Research API")
@@ -48,13 +49,25 @@ def methodology_route():
     return methodology()
 
 
+def error_response(code, message):
+    return JSONResponse(status_code=ERROR_STATUS.get(code, 500), content={"error": {"code": code, "message": message}})
+
+
+@app.get("/api/stock/{ticker}/history")
+def price_history(ticker: str):
+    """About 5 years of daily prices (open, high, low, close, volume), oldest first."""
+    try:
+        return prices.get_price_history(ticker)
+    except prices.PriceError as error:
+        # "has no price history" means FMP doesn't know the ticker; anything else is FMP being unavailable.
+        code = "unknown_ticker" if "has no price history" in str(error) else "price_unavailable"
+        return error_response(code, str(error))
+
+
 @app.post("/api/model")
 def model(request: ModelRequest):
     """Run the DCF for a ticker and return everything the page needs."""
     try:
         return build_model(request.ticker, request.overrides, request.price)
     except ModelError as error:
-        return JSONResponse(
-            status_code=ERROR_STATUS.get(error.code, 500),
-            content={"error": {"code": error.code, "message": error.message}},
-        )
+        return error_response(error.code, error.message)

@@ -1,7 +1,8 @@
-"""Current share price and beta.
+"""Share prices: the current price and beta, and daily price history.
 
-All price data goes through get_price_and_beta(), so switching to another
-provider later (FMP's free plan is personal use only) only changes this file.
+All price data goes through get_price_and_beta() and get_price_history(), so
+switching to another provider later (FMP's free plan is personal use only)
+only changes this file.
 
 Try it from the backend folder:  python prices.py AAPL
 """
@@ -10,7 +11,7 @@ import json
 import os
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 
 import httpx
@@ -23,12 +24,45 @@ CACHE_DIR = BACKEND_DIR / "cache"
 CACHE_MAX_AGE_SECONDS = 60 * 60  # 1 hour; the free plan only has end-of-day prices anyway
 
 FMP_PROFILE_URL = "https://financialmodelingprep.com/stable/profile"
+FMP_HISTORY_URL = "https://financialmodelingprep.com/stable/historical-price-eod/full"
 SOURCE = "Financial Modeling Prep company profile (free plan, end-of-day price)"
+HISTORY_SOURCE = "Financial Modeling Prep daily prices (free plan, end-of-day)"
 
 
 class PriceError(Exception):
     """The price couldn't be fetched. The message is safe to show the user,
     who can then type a price in by hand."""
+
+
+def _fmp_get(url, ticker, what):
+    """Call FMP for one ticker and return its rows, or raise a PriceError a person can read.
+
+    `what` names the data in error messages, e.g. "price" or "price history".
+    """
+    api_key = os.getenv("FMP_API_KEY", "").strip()
+    if not api_key:
+        raise PriceError(f"FMP_API_KEY is not set in .env, so the {what} can't be fetched.")
+
+    try:
+        response = httpx.get(url, params={"symbol": ticker, "apikey": api_key}, timeout=20)
+    except httpx.HTTPError as error:
+        raise PriceError(f"Could not reach Financial Modeling Prep: {error}") from error
+
+    if response.status_code == 401:
+        raise PriceError("Financial Modeling Prep rejected the API key. Check FMP_API_KEY in .env.")
+    if response.status_code == 402:
+        # FMP's free plan answers "payment required" for symbols it doesn't cover (or that don't exist).
+        raise PriceError(f"Financial Modeling Prep has no {what} for '{ticker}' on the free plan "
+                         "(the ticker may not exist, or may need a paid plan).")
+    if response.status_code in (403, 429):
+        raise PriceError("Financial Modeling Prep refused the request (daily limit of 250 calls may be used up).")
+    if response.status_code != 200:
+        raise PriceError(f"Financial Modeling Prep returned HTTP {response.status_code}.")
+
+    rows = response.json()
+    if not isinstance(rows, list) or not rows:
+        raise PriceError(f"Financial Modeling Prep has no {what} for '{ticker}'.")
+    return rows
 
 
 def _fetch_profile(ticker):
@@ -37,25 +71,7 @@ def _fetch_profile(ticker):
     if cache_file.exists() and time.time() - cache_file.stat().st_mtime < CACHE_MAX_AGE_SECONDS:
         return json.loads(cache_file.read_text())
 
-    api_key = os.getenv("FMP_API_KEY", "").strip()
-    if not api_key:
-        raise PriceError("FMP_API_KEY is not set in .env, so the price can't be fetched.")
-
-    try:
-        response = httpx.get(FMP_PROFILE_URL, params={"symbol": ticker, "apikey": api_key}, timeout=20)
-    except httpx.HTTPError as error:
-        raise PriceError(f"Could not reach Financial Modeling Prep: {error}") from error
-
-    if response.status_code == 401:
-        raise PriceError("Financial Modeling Prep rejected the API key. Check FMP_API_KEY in .env.")
-    if response.status_code in (403, 429):
-        raise PriceError("Financial Modeling Prep refused the request (daily limit of 250 calls may be used up).")
-    if response.status_code != 200:
-        raise PriceError(f"Financial Modeling Prep returned HTTP {response.status_code}.")
-
-    rows = response.json()
-    if not rows:
-        raise PriceError(f"Financial Modeling Prep has no price for '{ticker}'.")
+    rows = _fmp_get(FMP_PROFILE_URL, ticker, "price")
 
     profile = rows[0]
     profile["fetched_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
@@ -87,6 +103,47 @@ def get_price_and_beta(ticker):
     }
 
 
+def _today():
+    """Today's date as text, e.g. "2026-10-29". (A function so tests can pretend it's another day.)"""
+    return date.today().isoformat()
+
+
+def get_price_history(ticker):
+    """About 5 years of daily prices for a ticker, oldest day first.
+
+    Each day has open, high, low, close (the last price of the day) and volume
+    (shares traded). Prices only change once a day on the free plan, so the
+    download is reused until the date changes.
+    """
+    ticker = ticker.strip().upper()
+    cache_file = CACHE_DIR / f"fmp_history_{ticker}.json"
+    if cache_file.exists():
+        cached = json.loads(cache_file.read_text())
+        if cached.get("fetched_date") == _today():
+            return cached
+
+    rows = _fmp_get(FMP_HISTORY_URL, ticker, "price history")
+    days = [
+        {key: row.get(key) for key in ("date", "open", "high", "low", "close", "volume")}
+        for row in rows
+        if row.get("date") and row.get("close") is not None
+    ]
+    days.sort(key=lambda day: day["date"])  # FMP sends newest first; charts want oldest first
+
+    history = {
+        "ticker": ticker,
+        "prices": days,
+        "first_date": days[0]["date"],
+        "last_date": days[-1]["date"],
+        "source": HISTORY_SOURCE,
+        "fetched_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "fetched_date": _today(),
+    }
+    CACHE_DIR.mkdir(exist_ok=True)
+    cache_file.write_text(json.dumps(history))
+    return history
+
+
 if __name__ == "__main__":
     if len(sys.argv) != 2:
         sys.exit("Usage: python prices.py TICKER")
@@ -97,3 +154,10 @@ if __name__ == "__main__":
     beta = "not available" if result["beta"] is None else f"{result['beta']:.2f}"
     print(f"{result['ticker']}: {result['price']:,.2f} {result['currency']}, beta {beta}")
     print(f"Fetched {result['fetched_at']} from {result['source']}")
+    try:
+        history = get_price_history(sys.argv[1])
+    except PriceError as error:
+        sys.exit(f"History error: {error}")
+    last = history["prices"][-1]
+    print(f"History: {len(history['prices'])} days, {history['first_date']} to {history['last_date']}; "
+          f"last close {last['close']:,.2f}")
