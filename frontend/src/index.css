@@ -1,1 +1,12 @@
 @import "tailwindcss";
+
+/* Dark page everywhere. color-scheme tells the browser to draw its own parts
+   (input boxes, number arrows, scrollbars) in dark mode too. */
+:root {
+  color-scheme: dark;
+}
+
+body {
+  background-color: var(--color-neutral-950);
+  color: var(--color-neutral-100);
+}
