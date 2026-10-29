@@ -65,6 +65,8 @@ FLOW_TAGS = {
         "InterestExpenseDebt",
         "InterestAndDebtExpense",
     ],
+    # Diluted earnings per share, as printed on the income statement (dollars per share).
+    "eps_diluted": ["EarningsPerShareDiluted", "EarningsPerShareBasicAndDiluted"],
 }
 
 # "Instant" items are a snapshot on one date (the balance sheet).
@@ -95,6 +97,16 @@ SGA_TAGS = ["SellingGeneralAndAdministrativeExpense"]
 RND_TAGS = ["ResearchAndDevelopmentExpense", "ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost"]
 
 SHARE_ITEMS = {"diluted_shares"}  # measured in shares, not dollars
+PER_SHARE_ITEMS = {"eps_diluted"}  # measured in dollars per share
+
+
+def _unit(item):
+    """The XBRL unit an item is reported in."""
+    if item in SHARE_ITEMS:
+        return "shares"
+    if item in PER_SHARE_ITEMS:
+        return "USD/shares"
+    return "USD"
 
 ITEM_ORDER = [
     "revenue",
@@ -109,6 +121,7 @@ ITEM_ORDER = [
     "cash",
     "total_debt",
     "diluted_shares",
+    "eps_diluted",
 ]
 
 
@@ -330,8 +343,7 @@ def extract_financials(facts):
     for end_date in _fiscal_year_ends(facts)[-YEARS_TO_KEEP:]:
         items = {}
         for item, tags in FLOW_TAGS.items():
-            unit = "shares" if item in SHARE_ITEMS else "USD"
-            items[item] = _pick(facts, tags, True, end_date, unit)
+            items[item] = _pick(facts, tags, True, end_date, _unit(item))
         for item, tags in INSTANT_TAGS.items():
             items[item] = _pick(facts, tags, False, end_date)
         items["operating_income"] = _operating_income(facts, end_date)
@@ -369,7 +381,12 @@ def print_table(data):
         row = f"{item:<28}"
         for year in years:
             record = year["items"][item]
-            row += f"{'—':>14}" if record is None else f"{record['value'] / 1e6:>14,.0f}"
+            if record is None:
+                row += f"{'—':>14}"
+            elif item in PER_SHARE_ITEMS:
+                row += f"{record['value']:>14,.2f}"  # dollars per share, not millions
+            else:
+                row += f"{record['value'] / 1e6:>14,.0f}"
         print(row)
 
     print("\nSources (tag used, and the filing for the latest year):")

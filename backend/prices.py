@@ -103,6 +103,37 @@ def get_price_and_beta(ticker):
     }
 
 
+def get_quote(ticker):
+    """Price, today's change and company basics for the stock page (one cached profile call)."""
+    ticker = ticker.strip().upper()
+    profile = _fetch_profile(ticker)
+    change_pct = profile.get("changePercentage")
+    # FMP's own 52-week range, as text like "67.27-95.37" (used when we can't calculate it from history).
+    try:
+        low, high = (float(part) for part in str(profile.get("range", "")).split("-"))
+        range_52w = {"low": low, "high": high}
+    except ValueError:
+        range_52w = None
+    return {
+        "ticker": ticker,
+        "name": profile.get("companyName") or ticker,
+        "sector": profile.get("sector") or None,
+        "industry": profile.get("industry") or None,
+        "exchange": profile.get("exchange") or None,
+        "currency": profile.get("currency") or "USD",
+        "is_etf": bool(profile.get("isEtf")),
+        "price": profile.get("price"),
+        "change": profile.get("change"),
+        "change_pct": change_pct / 100 if change_pct is not None else None,  # FMP sends 1.19 for 1.19%
+        "market_cap": profile.get("marketCap"),
+        "annual_dividend": profile.get("lastDividend"),  # already a full year's total (checked against KO)
+        "beta": profile.get("beta"),
+        "range_52w": range_52w,
+        "fetched_at": profile["fetched_at"],
+        "source": SOURCE,
+    }
+
+
 def _today():
     """Today's date as text, e.g. "2026-10-29". (A function so tests can pretend it's another day.)"""
     return date.today().isoformat()

@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 import prices
+import stock
 from model import ModelError, build_model, methodology
 
 app = FastAPI(title="Market Research API")
@@ -51,6 +52,15 @@ def methodology_route():
 
 def error_response(code, message):
     return JSONResponse(status_code=ERROR_STATUS.get(code, 500), content={"error": {"code": code, "message": message}})
+
+
+@app.get("/api/stock/{ticker}")
+def stock_overview(ticker: str):
+    """Name, price and key stats (52-week range, market cap, P/E, dividend yield, beta), each with its source."""
+    try:
+        return stock.get_stock_overview(ticker)
+    except stock.StockError as error:
+        return error_response(error.code, error.message)
 
 
 @app.get("/api/stock/{ticker}/history")
