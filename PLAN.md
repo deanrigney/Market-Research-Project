@@ -8,7 +8,7 @@
 4. Model Builder v2 (see "Later" below).
 5. Analyst ratings and an Earnings Reviewer tab.
 6. More asset types: ETFs, then commodities and bonds.
-7. Put it online: hosting, a link for my resume, usage limits, and a price-data source licensed for public display.
+7. Put it online: hosting, a link for my resume, usage limits, a price-data source licensed for public display, and background photos I have the rights to (replace the two Mavericks photos).
 
 ---
 
@@ -46,7 +46,7 @@
 - [x] **4. API route.** `POST /api/model` takes a ticker and optional assumption overrides, and returns history, assumptions (with sources), forecast rows, valuation and walkthrough data. Bank/insurer/REIT warning by SIC code. Also returns the config values and cost-of-debt method/flags for the Methodology page.
 - [x] **5. Frontend: working version.** Ticker input, history table, assumption inputs with explanations, result card, recalculates when I change an assumption. Plain styling is fine at this step.
 - [x] **6. Walkthrough and Methodology page.** The five-step "How we got this number" section. Plus a Methodology page I can come back to: explains every part of the DCF in plain English, lists the data sources, every config value with its source and date, how cost of debt is chosen (and which method/flags applied to this company), known limitations, and the not-investment-advice note.
-- [ ] **7. Polish.** Apply the Fey-inspired design from `CLAUDE.md`: dark theme, glows, gradient heading, fade/blur transitions, loading states, empty and error states, works on a phone.
+- [x] **7. Polish.** Apply the Fey-inspired design from `CLAUDE.md`: dark theme, glows, gradient heading, fade/blur transitions, loading states, empty and error states, works on a phone.
 - [ ] **8. Check the work.** Run 5 tickers end to end. For each, sanity-check the historical numbers against the 10-K, and confirm the DCF math by hand for one company. Update the README with screenshots and how to run it.
 
 ### Done means

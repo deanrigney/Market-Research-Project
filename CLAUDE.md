@@ -59,12 +59,38 @@ README.md
 
 ## Design direction
 
-Inspired by **Fey** (screenshots in `reference/design/`). Borrow the *style*, never their branding, logo, text or assets:
+Inspired by **Fey** (screenshots in `reference/design/`). Borrow the
+*style*, never their branding, logo, text or assets.
 
-- Near-black background, soft spotlight glows behind key content, subtle borders.
-- Large headings with a soft gradient (e.g. lavender → warm orange) used sparingly.
+- **Colors: Dallas Mavericks palette** (`reference/design/dallas-mavericks.webp`): royal blue `#0064B1`, navy `#162D50`, silver `#BBC4CA`, black, white. All colors and the font are tokens at the top of `frontend/src/index.css`; change them there, nowhere else. Use a lighter tint of the blue for text and links (`#0064B1` is too dark to read on the background).
+- Large headings with a soft blue → silver gradient, used sparingly (one per page).
 - Smooth transitions: content fades and slightly blurs in and out instead of jumping.
 - Clean numbers: tabular figures, green/red only for up/down.
 - Later (not now): a command palette (press a key, type a ticker) and a floating dock for navigation.
 
-Rules: make each feature **work first, polish second**. Respect `prefers-reduced-motion`. The layout must work on a laptop and a phone.
+### Background (swappable)
+
+- One `<Background />` component; the options and the overlay opacity live in
+  `frontend/src/backgrounds.js`. Built so far: `image` (two Mavericks photos) and
+  `glows` (near-black navy with a soft spotlight glow). A button in the top bar cycles
+  them and the browser remembers the choice. `video` and animated options can come later.
+- The photos are not ours to publish: originals stay in `reference/design/`, web-sized
+  copies in `frontend/public/backgrounds/` (gitignored). Replace them with licensed
+  images before the site goes public.
+- No other component should depend on which background is active.
+- A dark overlay with adjustable opacity sits between the background and the content,
+  so text and numbers stay readable on any background.
+- Video backgrounds: muted, looping, paused when `prefers-reduced-motion` is on,
+  with a still image fallback.
+
+### Cards (frosted glass)
+
+- Style reference: `reference/design/glassy-dashboard.jpg`.
+- Semi-transparent dark fill, backdrop blur, thin subtle border, rounded corners.
+  Define it once (a `glass-card` class in the global CSS) and reuse it everywhere.
+- Stat cards lift slightly on hover (Motion). Green/red and up/down arrows follow
+  the sign of the change.
+- Keep text on glass high-contrast; key numbers must stay readable.
+
+Rules: make each feature **work first, polish second**. Respect
+`prefers-reduced-motion`. The layout must work on a laptop and a phone.

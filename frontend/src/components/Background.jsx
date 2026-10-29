@@ -1,27 +1,42 @@
 import { AnimatePresence, motion } from 'motion/react'
-import { BACKGROUNDS } from '../backgrounds'
+import { BACKGROUNDS, OVERLAY_OPACITY } from '../backgrounds'
 
-// The photo behind the whole page, fixed in place while you scroll, with a dark navy overlay so
-// text stays readable: lighter at the top (the photo shows through), darker further down.
+// Everything behind the page, fixed in place while you scroll. Nothing else on the page needs
+// to know which background is on: this component handles photos and the plain "glows" look.
 export function Background({ id }) {
-  const background = BACKGROUNDS.find((b) => b.id === id)
+  const background = BACKGROUNDS.find((b) => b.id === id) ?? BACKGROUNDS[0]
+  const { top, middle, bottom } = OVERLAY_OPACITY
+  const ink = (alpha) => `rgb(7 13 23 / ${alpha})` // --color-ink at this opacity
 
   return (
-    <div aria-hidden="true" className="fixed inset-0 -z-10 bg-ink">
+    <div aria-hidden="true" className="fixed inset-0 -z-10 overflow-hidden bg-ink">
       <AnimatePresence>
-        {background?.src && (
-          <motion.div
-            key={background.id}
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ duration: 0.6 }}
-            className="absolute inset-0 bg-cover"
-            style={{ backgroundImage: `url(${background.src})`, backgroundPosition: background.position }}
-          />
-        )}
+        <motion.div
+          key={background.id}
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.6 }}
+          className="absolute inset-0"
+        >
+          {background.type === 'image' ? (
+            <>
+              <div
+                className="absolute inset-0 bg-cover"
+                style={{ backgroundImage: `url(${background.src})`, backgroundPosition: background.position }}
+              />
+              {/* dark overlay so text stays readable: lighter at the top, darker further down */}
+              <div
+                className="absolute inset-0"
+                style={{ background: `linear-gradient(to bottom, ${ink(top)}, ${ink(middle)} 50%, ${ink(bottom)})` }}
+              />
+            </>
+          ) : (
+            // "glows": a soft royal-blue spotlight behind the heading
+            <div className="glow top-[-120px] left-1/2 h-[380px] w-[720px] max-w-[90vw] -translate-x-1/2 bg-gradient-to-r from-blue/25 to-blue/10" />
+          )}
+        </motion.div>
       </AnimatePresence>
-      <div className="absolute inset-0 bg-gradient-to-b from-ink/65 via-ink/80 to-ink/95" />
     </div>
   )
 }

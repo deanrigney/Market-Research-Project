@@ -3,7 +3,7 @@ import { motion, useReducedMotion } from 'motion/react'
 // The panel every section sits in: frosted glass with big rounded corners.
 export function Card({ children, className = '', ...rest }) {
   return (
-    <section {...rest} className={`glass rounded-2xl p-5 sm:p-6 ${className}`}>
+    <section {...rest} className={`glass-card rounded-2xl p-5 sm:p-6 ${className}`}>
       {children}
     </section>
   )
