@@ -3,9 +3,16 @@ import { motion, MotionConfig } from 'motion/react'
 import { fetchModel } from './api'
 import Assumptions from './components/Assumptions'
 import HistoryTable from './components/HistoryTable'
+import Methodology from './components/Methodology'
 import ResultCard from './components/ResultCard'
 import TickerForm from './components/TickerForm'
+import Walkthrough from './components/Walkthrough'
 import Warnings from './components/Warnings'
+
+// Which page to show comes from the end of the address: localhost:5173/#methodology
+function pageFromAddress() {
+  return window.location.hash === '#methodology' ? 'methodology' : 'model'
+}
 
 const DISCLAIMER =
   'This is a learning and research tool, not investment advice. ' +
@@ -14,6 +21,7 @@ const DISCLAIMER =
 const EDIT_DELAY_MS = 500 // wait this long after you stop typing before recalculating
 
 function App() {
+  const [page, setPage] = useState(pageFromAddress)
   const [ticker, setTicker] = useState(null)
   const [runId, setRunId] = useState(0) // bumps on every "Run model", even for the same ticker
   const [drafts, setDrafts] = useState({}) // what you've typed in the assumption boxes, in %
@@ -70,6 +78,16 @@ function App() {
     }
   }, [ticker, overridesKey, manualPrice, requestKey])
 
+  // Follow the address bar, so links and the browser's back button switch pages.
+  useEffect(() => {
+    const onHashChange = () => {
+      setPage(pageFromAddress())
+      window.scrollTo(0, 0)
+    }
+    window.addEventListener('hashchange', onHashChange)
+    return () => window.removeEventListener('hashchange', onHashChange)
+  }, [])
+
   function runTicker(newTicker) {
     setTicker(newTicker)
     setRunId((id) => id + 1)
@@ -98,9 +116,20 @@ function App() {
   return (
     <MotionConfig reducedMotion="user">
       <main className="mx-auto min-h-screen max-w-5xl space-y-5 px-4 py-8">
+        <nav className="flex gap-4 text-sm">
+          <a href="#" className={page === 'model' ? 'text-neutral-100' : 'text-neutral-400 hover:text-neutral-200'}>Model</a>
+          <a href="#methodology" className={page === 'methodology' ? 'text-neutral-100' : 'text-neutral-400 hover:text-neutral-200'}>Methodology</a>
+        </nav>
+
+        {page === 'methodology' ? (
+          <Methodology lastResult={result} />
+        ) : (
+        <>
         <header className="space-y-1">
           <h1 className="text-3xl font-semibold">Model Builder</h1>
-          <p className="text-neutral-400">A simple 5-year DCF built from SEC filings.</p>
+          <p className="text-neutral-400">
+            A simple 5-year DCF built from SEC filings. <a href="#methodology" className="text-sky-400 underline">How it works</a>
+          </p>
         </header>
 
         <TickerForm onSubmit={runTicker} busy={loading && !result} />
@@ -141,6 +170,7 @@ function App() {
             <ResultCard company={result.company} price={result.price} valuation={result.valuation} />
             <Warnings industryWarning={result.industry_warning} warnings={result.warnings} />
             <Assumptions assumptions={result.assumptions} drafts={drafts} onDraftChange={changeDraft} />
+            <Walkthrough result={result} />
             <HistoryTable history={result.history} cik={result.company.cik} fcfNote={result.history_fcf_note} />
             <section className="text-sm text-neutral-400">
               <h2 className="font-medium text-neutral-300">Limitations</h2>
@@ -149,6 +179,8 @@ function App() {
               </ul>
             </section>
           </motion.div>
+        )}
+        </>
         )}
 
         <footer className="border-t border-neutral-800 pt-4 text-sm text-neutral-400">{DISCLAIMER}</footer>

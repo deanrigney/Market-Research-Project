@@ -66,7 +66,7 @@ def test_model_returns_every_section(fake_data):
     assert response.status_code == 200
     body = response.json()
     for section in ("company", "price", "history", "assumptions", "cost_of_debt", "forecast",
-                    "terminal", "valuation", "warnings", "methodology", "disclaimer"):
+                    "terminal", "valuation", "warnings", "disclaimer"):
         assert section in body
     assert len(body["history"]) == 5
     assert len(body["forecast"]) == 5
@@ -154,10 +154,13 @@ def test_bad_override_name(fake_data):
     assert "can't be edited" in response.json()["error"]["message"]
 
 
-def test_methodology_has_no_infinity(fake_data):
+def test_methodology_route():
+    # Works without running a ticker, and sends the settings straight from the config file
+    body = client.get("/api/methodology").json()
+    assert body["config"]["market"]["risk_free_source"]
+    assert body["notes"] and body["disclaimer"]
     # The bottom row of each spread table is -inf in the config; JSON gets None
-    table = post().json()["methodology"]["config"]["cost_of_debt"]["large_cap_table"]
-    assert table[-1]["min_coverage"] is None
+    assert body["config"]["cost_of_debt"]["large_cap_table"][-1]["min_coverage"] is None
 
 
 # --- Live test: real EDGAR + FMP --------------------------------------------

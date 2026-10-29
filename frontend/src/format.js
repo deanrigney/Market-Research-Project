@@ -9,6 +9,12 @@ export function millions(value) {
   return `${value < 0 ? '−' : ''}$${text}M`
 }
 
+// Counts in millions, no $ sign: 15005000000 -> "15,005M"
+export function countMillions(value) {
+  if (value === null || value === undefined) return MISSING
+  return `${(value / 1e6).toLocaleString('en-US', { maximumFractionDigits: 0 })}M`
+}
+
 // Decimals as percentages: 0.311 -> "31.1%"
 export function percent(value, digits = 1) {
   if (value === null || value === undefined) return MISSING
@@ -20,6 +26,17 @@ export function perShare(value) {
   if (value === null || value === undefined) return MISSING
   const text = Math.abs(value).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   return `${value < 0 ? '−' : ''}$${text}`
+}
+
+// Plain-English names for the cost-of-debt methods the backend reports.
+export const DEBT_METHODS = {
+  no_debt: 'no debt, so its cost barely matters',
+  actual_rating: 'your credit rating from ratings.csv',
+  synthetic: 'a synthetic rating from interest coverage',
+  cash_rich_fallback: 'a moderate spread, because cash is larger than debt',
+  distressed_fallback: 'the lowest rating bucket, because operating income is zero or negative',
+  interest_missing_fallback: "a moderate spread, because recent interest expense isn't reported",
+  etf_skipped: 'skipped (ETF)',
 }
 
 // "2025-09-27" -> "FY2025"

@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from model import ModelError, build_model
+from model import ModelError, build_model, methodology
 
 app = FastAPI(title="Market Research API")
 
@@ -40,6 +40,12 @@ class ModelRequest(BaseModel):
 def health():
     """A tiny route the frontend calls to check the backend is running."""
     return {"status": "ok"}
+
+
+@app.get("/api/methodology")
+def methodology_route():
+    """Every setting the model uses, with sources, for the Methodology page."""
+    return methodology()
 
 
 @app.post("/api/model")

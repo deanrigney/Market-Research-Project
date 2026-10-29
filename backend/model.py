@@ -82,6 +82,11 @@ def _json_safe(value):
     return value
 
 
+def methodology():
+    """Settings and notes for the Methodology page, straight from dcf_config.toml."""
+    return _json_safe({"config": dcf.load_config(), "notes": dcf.NOTES, "disclaimer": DISCLAIMER})
+
+
 def build_model(ticker, overrides=None, manual_price=None):
     ticker = ticker.strip().upper()
     if not ticker:
@@ -139,6 +144,5 @@ def build_model(ticker, overrides=None, manual_price=None):
         "history_fcf_note": "Free cash flow here uses the forecast formula: operating income x "
                             "(1 - model tax rate) + D&A - capex.",
         **result,
-        "methodology": {"config": config, "notes": dcf.NOTES},
         "disclaimer": DISCLAIMER,
     })
