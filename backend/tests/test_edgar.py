@@ -168,6 +168,55 @@ def test_reported_operating_income_wins_over_fallback():
     assert op["tag"] == "OperatingIncomeLoss"
 
 
+COMPANY_LIST = {str(i): c for i, c in enumerate([
+    {"cik_str": 320193, "ticker": "AAPL", "title": "Apple Inc."},
+    {"cik_str": 1, "ticker": "APLE", "title": "Apple Hospitality REIT, Inc."},
+    {"cik_str": 2, "ticker": "AA", "title": "Alcoa Corp"},
+    {"cik_str": 21344, "ticker": "KO", "title": "COCA COLA CO"},
+    {"cik_str": 3, "ticker": "KOF", "title": "COCA COLA FEMSA SAB DE CV"},
+    {"cik_str": 1067983, "ticker": "BRK-B", "title": "BERKSHIRE HATHAWAY INC"},
+    {"cik_str": 4, "ticker": "PINE", "title": "Alpine Income Property Trust, Inc."},
+])}
+
+
+@pytest.fixture
+def company_list(monkeypatch):
+    monkeypatch.setattr(edgar, "fetch_json", lambda url, name: COMPANY_LIST)
+
+
+def test_search_exact_ticker_comes_first(company_list):
+    assert edgar.search_companies("aapl")[0] == {"ticker": "AAPL", "name": "Apple Inc.", "cik": "0000320193"}
+
+
+def test_search_ticker_prefix_before_names(company_list):
+    # "A" starts the tickers AA, AAPL, APLE (shortest first); "Alcoa" and "Apple" names come after
+    assert [r["ticker"] for r in edgar.search_companies("a")][:3] == ["AA", "AAPL", "APLE"]
+
+
+def test_search_by_company_name(company_list):
+    assert [r["ticker"] for r in edgar.search_companies("coca")] == ["KO", "KOF"]
+
+
+def test_search_name_word_start_beats_middle_of_word(company_list):
+    # "Apple" starts a word in both Apple names; "alPINE" only contains "pine" mid-word
+    results = [r["ticker"] for r in edgar.search_companies("apple")]
+    assert results == ["AAPL", "APLE"]
+    assert [r["ticker"] for r in edgar.search_companies("pine")] == ["PINE"]  # ticker match
+
+
+def test_search_accepts_dot_tickers(company_list):
+    assert edgar.search_companies("BRK.B")[0]["ticker"] == "BRK-B"
+
+
+def test_search_empty_and_no_match(company_list):
+    assert edgar.search_companies("  ") == []
+    assert edgar.search_companies("zzzzzz") == []
+
+
+def test_search_limit(company_list):
+    assert len(edgar.search_companies("a", limit=2)) == 2
+
+
 # --- Live tests: real EDGAR data (skipped if .env has no SEC_USER_AGENT) ---
 
 needs_sec = pytest.mark.skipif(

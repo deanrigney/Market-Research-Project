@@ -184,6 +184,41 @@ def get_cik(ticker):
     raise EdgarError(f"Ticker '{ticker}' was not found in the SEC's list of companies.")
 
 
+def search_companies(query, limit=8):
+    """Companies whose ticker or name matches what you typed, best matches first.
+
+    Order: exact ticker, then tickers starting with the text (shorter first), then names
+    with a word starting with the text, then names containing it anywhere. Ties go to the
+    bigger company: the SEC lists companies roughly from largest to smallest, so a
+    company's position in the list is a rough size ranking.
+    Uses the SEC's ticker list, which is cached, so searching costs no API calls.
+    """
+    text = query.strip().upper()
+    if not text:
+        return []
+    ticker_text = text.replace(".", "-")  # BRK.B -> BRK-B, the way the SEC writes it
+
+    companies = fetch_json("https://www.sec.gov/files/company_tickers.json", "company_tickers")
+    scored = []
+    for size_rank, company in enumerate(companies.values()):
+        ticker, name = company["ticker"], company["title"]
+        upper_name = name.upper()
+        if ticker == ticker_text:
+            rank = (0, 0, size_rank)
+        elif ticker.startswith(ticker_text):
+            rank = (1, len(ticker), size_rank)
+        elif any(word.startswith(text) for word in upper_name.replace(",", " ").replace("-", " ").split()):
+            rank = (2, 0, size_rank)
+        elif text in upper_name:
+            rank = (3, 0, size_rank)
+        else:
+            continue
+        scored.append((rank, {"ticker": ticker, "name": name, "cik": str(company["cik_str"]).zfill(10)}))
+
+    scored.sort(key=lambda item: item[0])
+    return [match for _, match in scored[:limit]]
+
+
 def get_company_info(cik):
     """Company name and SIC industry code (used later to spot banks, insurers and REITs)."""
     data = fetch_json(f"https://data.sec.gov/submissions/CIK{cik}.json", f"submissions_{cik}")

@@ -8,6 +8,7 @@ from fastapi import FastAPI
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
+import edgar
 import prices
 import stock
 from model import ModelError, build_model, methodology
@@ -52,6 +53,15 @@ def methodology_route():
 
 def error_response(code, message):
     return JSONResponse(status_code=ERROR_STATUS.get(code, 500), content={"error": {"code": code, "message": message}})
+
+
+@app.get("/api/search")
+def search(q: str = ""):
+    """Up to 8 companies whose ticker or name matches q, best matches first."""
+    try:
+        return {"results": edgar.search_companies(q)}
+    except edgar.EdgarError as error:
+        return error_response("edgar_error", str(error))
 
 
 @app.get("/api/stock/{ticker}")

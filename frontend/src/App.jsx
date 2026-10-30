@@ -155,7 +155,7 @@ function App() {
               </Reveal>
             ) : (
               <Reveal key="model" className="space-y-6">
-                <header className="flex flex-col items-center gap-4 pt-6 pb-2 text-center">
+                <header className="relative z-30 flex flex-col items-center gap-4 pt-6 pb-2 text-center">
                   <h1 className="text-gradient text-4xl font-bold tracking-tight sm:text-5xl">Model Builder</h1>
                   <p className="max-w-xl text-muted">
                     A simple 5-year DCF built from SEC filings, with every number traced to its source.{' '}
