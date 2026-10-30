@@ -224,8 +224,14 @@ export default function Methodology({ lastResult }) {
           for 7 days.
         </p>
         <p>
-          <strong>Share price and beta: Financial Modeling Prep</strong>, free plan: end-of-day prices, 250 calls a day,
-          personal use only. Cached for 1 hour. If the price can't be fetched, you can type it in.
+          <strong>Share price, beta, market cap and dividend: Financial Modeling Prep</strong>, free plan: end-of-day
+          prices, 250 calls a day, personal use only. Cached for 1 hour. If the price can't be fetched, you can type it in.
+        </p>
+        <p>
+          <strong>Daily price history (the chart and the 52-week range): Tiingo</strong>, free plan: about 5 years of
+          end-of-day prices for all US stocks, 50 requests an hour and 1,000 a day, personal use only. Prices are
+          adjusted for stock splits (a 4-for-1 split divides every earlier price by 4, so the chart doesn't show a fake
+          crash) but not for dividends. Cached until the next day.
         </p>
       </Section>
 

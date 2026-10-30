@@ -70,7 +70,7 @@ def get_stock_overview(ticker):
     w52 = week52_range(history["prices"], history["last_date"]) if history else None
     if w52:
         stats["week52"] = {**w52, "note": None,
-                           "source": "Calculated from daily highs and lows over the last 52 weeks (Financial Modeling Prep prices)"}
+                           "source": "Calculated from daily highs and lows over the last 52 weeks (Tiingo prices, adjusted for splits)"}
     elif quote["range_52w"]:
         stats["week52"] = {**quote["range_52w"], "high_date": None, "low_date": None,
                            "source": "Financial Modeling Prep's 52-week range (dates not provided)",

@@ -11,7 +11,7 @@ import json
 import os
 import sys
 import time
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 
 import httpx
@@ -24,9 +24,12 @@ CACHE_DIR = BACKEND_DIR / "cache"
 CACHE_MAX_AGE_SECONDS = 60 * 60  # 1 hour; the free plan only has end-of-day prices anyway
 
 FMP_PROFILE_URL = "https://financialmodelingprep.com/stable/profile"
-FMP_HISTORY_URL = "https://financialmodelingprep.com/stable/historical-price-eod/full"
 SOURCE = "Financial Modeling Prep company profile (free plan, end-of-day price)"
-HISTORY_SOURCE = "Financial Modeling Prep daily prices (free plan, end-of-day)"
+
+# Price history comes from Tiingo: FMP's free plan has no history for many smaller companies.
+TIINGO_HISTORY_URL = "https://api.tiingo.com/tiingo/daily/{ticker}/prices"
+HISTORY_SOURCE = "Tiingo daily prices (free plan, end-of-day, adjusted for stock splits)"
+HISTORY_YEARS = 5
 
 
 class PriceError(Exception):
@@ -139,27 +142,81 @@ def _today():
     return date.today().isoformat()
 
 
+def _tiingo_get(ticker, start_date):
+    """Daily price rows from Tiingo, or a PriceError a person can read."""
+    token = os.getenv("TIINGO_API_KEY", "").strip()
+    if not token:
+        raise PriceError("TIINGO_API_KEY is not set in .env, so the price history can't be fetched.")
+
+    try:
+        response = httpx.get(
+            TIINGO_HISTORY_URL.format(ticker=ticker),
+            params={"startDate": start_date},
+            headers={"Authorization": f"Token {token}"},
+            timeout=30,
+        )
+    except httpx.HTTPError as error:
+        raise PriceError(f"Could not reach Tiingo: {error}") from error
+
+    if response.status_code in (401, 403):
+        raise PriceError("Tiingo rejected the API key. Check TIINGO_API_KEY in .env.")
+    if response.status_code == 404:
+        raise PriceError(f"Tiingo has no price history for '{ticker}'.")
+    if response.status_code == 429:
+        raise PriceError("Tiingo refused the request (the free plan allows 50 requests an hour and 1,000 a day).")
+    if response.status_code != 200:
+        raise PriceError(f"Tiingo returned HTTP {response.status_code}.")
+
+    rows = response.json()
+    if not isinstance(rows, list) or not rows:
+        raise PriceError(f"Tiingo has no price history for '{ticker}'.")
+    return rows
+
+
+def split_adjust(rows):
+    """Turn Tiingo's raw daily rows into split-adjusted days, oldest first.
+
+    When a company splits its shares (say 10-for-1), the price drops to a tenth overnight
+    although nothing happened to its value. Finance charts divide every earlier price by
+    the split so the line doesn't show a fake crash. Tiingo marks a split with
+    splitFactor (10 on the split day). We don't adjust for dividends, so prices stay the
+    real traded prices.
+    """
+    rows = sorted(rows, key=lambda row: row["date"])
+    days = []
+    factor = 1.0  # product of all splits after the current day
+    for row in reversed(rows):
+        days.append({
+            "date": row["date"][:10],  # "2026-10-29T00:00:00.000Z" -> "2026-10-29"
+            "open": row["open"] / factor,
+            "high": row["high"] / factor,
+            "low": row["low"] / factor,
+            "close": row["close"] / factor,
+            "volume": row["volume"] * factor,
+        })
+        factor *= row.get("splitFactor") or 1.0
+    return list(reversed(days))
+
+
 def get_price_history(ticker):
     """About 5 years of daily prices for a ticker, oldest day first.
 
     Each day has open, high, low, close (the last price of the day) and volume
-    (shares traded). Prices only change once a day on the free plan, so the
-    download is reused until the date changes.
+    (shares traded), adjusted for stock splits. Prices only change once a day on the
+    free plan, so the download is reused until the date changes.
     """
     ticker = ticker.strip().upper()
-    cache_file = CACHE_DIR / f"fmp_history_{ticker}.json"
+    cache_file = CACHE_DIR / f"tiingo_history_{ticker}.json"
     if cache_file.exists():
         cached = json.loads(cache_file.read_text())
         if cached.get("fetched_date") == _today():
             return cached
 
-    rows = _fmp_get(FMP_HISTORY_URL, ticker, "price history")
-    days = [
-        {key: row.get(key) for key in ("date", "open", "high", "low", "close", "volume")}
-        for row in rows
-        if row.get("date") and row.get("close") is not None
-    ]
-    days.sort(key=lambda day: day["date"])  # FMP sends newest first; charts want oldest first
+    start = date.fromisoformat(_today()) - timedelta(days=round(365.25 * HISTORY_YEARS))
+    rows = [row for row in _tiingo_get(ticker, start.isoformat()) if row.get("close") is not None]
+    if not rows:
+        raise PriceError(f"Tiingo has no price history for '{ticker}'.")
+    days = split_adjust(rows)
 
     history = {
         "ticker": ticker,

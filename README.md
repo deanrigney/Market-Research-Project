@@ -26,7 +26,7 @@ It's the first piece of a larger market research site (stock pages with price ch
 ```
 Browser (React)  ──/api──▶  Vite dev proxy  ──▶  FastAPI (Python)
                                                    ├─ edgar.py         SEC EDGAR: ticker → CIK, 10-K facts (cached)
-                                                   ├─ prices.py        Share price and beta (Financial Modeling Prep)
+                                                   ├─ prices.py        Price, beta (Financial Modeling Prep); daily history (Tiingo)
                                                    ├─ cost_of_debt.py  Rating / spread decision rules
                                                    ├─ dcf.py           The DCF: pure functions, no web code
                                                    └─ model.py         Joins it all for POST /api/model
@@ -44,6 +44,7 @@ You need **Python 3.11+** and **Node 20+**.
 **1. Secrets.** Copy `.env.example` to `.env` and fill in:
 - `SEC_USER_AGENT`: your name and email (the SEC requires it on every request), e.g. `Jane Doe jane@example.com`
 - `FMP_API_KEY`: a free key from [Financial Modeling Prep](https://site.financialmodelingprep.com/developer/docs)
+- `TIINGO_API_KEY`: a free token from [Tiingo](https://www.tiingo.com) (daily price history)
 
 **2. Backend** (terminal 1)
 
@@ -98,7 +99,9 @@ Every figure matches the app exactly. Note that 83% of the value comes from the 
 ## Data sources and limits
 
 - **SEC EDGAR**: free and official. Requests carry a User-Agent, stay well under 10 per second, and are cached on disk for 7 days.
-- **Financial Modeling Prep**: free plan, end-of-day prices, **personal use only**. The price source sits behind one function (`prices.get_price_and_beta`) so it can be swapped before the site goes public.
+- **Financial Modeling Prep**: free plan, current end-of-day price, beta, market cap and dividend, **personal use only**.
+- **Tiingo**: free plan, about 5 years of daily prices for all US stocks (split-adjusted), **personal use only**. Each user supplies their own key.
+- All price data sits behind `prices.py`, so the providers can be swapped for a source licensed for public display before the site goes public.
 - **Damodaran's rating tables** (January 2026) and the 10-year Treasury yield are copied into the config by hand, with dates.
 - **v1 simplifications** (also shown in the app): free cash flow leaves out working capital changes; cash excludes marketable securities; debt excludes leases; shares are weighted-average diluted shares.
 - The app can show a photo background on your own machine; the photos aren't included in this repo, so a fresh clone uses the plain background.
