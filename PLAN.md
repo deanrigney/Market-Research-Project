@@ -112,7 +112,8 @@ I can search for a company, open its page, see its price history and key stats w
 
 - [x] **1. Earnings markers on the chart.** `GET /api/stock/{ticker}/events`: earnings releases (8-K Item 2.02), 10-Qs and 10-Ks from the last 5 years, each paired with its quarter and linked to EDGAR. Blue "E" markers and silver report dots on the chart; hovering a day says what was filed, clicking a marker opens the filing.
   - Checked against Coca-Cola: the Oct 27, 2026 release is the same filing as its Q3 2026 announcement. JPM (lots of filings) and SPY (a fund, no events) work too.
-- [ ] **2. News from Finnhub.** `news.py`: one call per month for the last year, cached (past months for a week, the current month until the next day), duplicates removed. `GET /api/stock/{ticker}/news`. If the key is missing or Finnhub is down, the page still works and says so.
+- [x] **2. News from Finnhub.** `news.py`: one call per month for the last year, cached (past months for a week, the current month until the next day), duplicates removed. `GET /api/stock/{ticker}/news`. If the key is missing or Finnhub is down, the page still works and says so.
+  - A month that comes back full (250 articles) is split in half and asked again, so busy months aren't cut off: Coca-Cola has about 2,900 headlines a year.
 - [ ] **3. Headlines panel.** Under the chart, newest first, grouped by day, for the chosen range. Hovering a day on the chart filters it to that day. Notes that news only goes back 1 year.
 - [ ] **4. Polish and check.** Phone layout, no-key state, README, Methodology data sources and CLAUDE.md updated with Finnhub.
 

@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
 import edgar
+import news
 import prices
 import stock
 from model import ModelError, build_model, methodology
@@ -24,6 +25,7 @@ ERROR_STATUS = {
     "etf": 422,
     "model_error": 422,
     "no_financials": 404,
+    "news_unavailable": 503,
 }
 
 
@@ -90,6 +92,15 @@ def filing_events(ticker: str):
         return stock.get_events(ticker)
     except stock.StockError as error:
         return error_response(error.code, error.message)
+
+
+@app.get("/api/stock/{ticker}/news")
+def company_news(ticker: str):
+    """About the last year of headlines (headline, source, date, link), newest first."""
+    try:
+        return news.get_company_news(ticker)
+    except news.NewsError as error:
+        return error_response("news_unavailable", str(error))
 
 
 @app.get("/api/stock/{ticker}/history")
