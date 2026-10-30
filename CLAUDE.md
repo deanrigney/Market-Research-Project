@@ -48,6 +48,7 @@ README.md
   - The SEC **requires a descriptive User-Agent header** (name + email) on every request, read from `SEC_USER_AGENT` in `.env`. Stay under 10 requests per second. Cache responses on disk so we don't re-download.
   - Known pitfalls: companies use different tags for the same item (revenue can be `Revenues`, `RevenueFromContractWithCustomerExcludingAssessedTax`, `SalesRevenueNet`, and others), so try a list of tags in order. Use annual 10-K values (`form` = 10-K, `fp` = FY, a period of about one year), and dedupe by period end date because later filings repeat earlier years. Log which tag each number came from.
 - **Share price and beta: Financial Modeling Prep (FMP) free plan**, key in `FMP_API_KEY` in `.env`. The free plan is 250 calls/day, end-of-day data, **personal use only**. Before the site goes public we must switch the price source or get a commercial license. Keep the price source behind one small function so it's easy to swap.
+- **Daily price history: Tiingo free plan**, token in `TIINGO_API_KEY` in `.env`. About 5 years of end-of-day prices for all US stocks (FMP's free plan lacks history for many smaller companies). Split-adjusted, cached until the next day. 50 requests/hour, 1,000/day, **internal/personal use only**, like FMP. Lives in `prices.py` next to the FMP code.
 - **Secrets:** API keys and the User-Agent live in `.env`, which is in `.gitignore`. Commit a `.env.example` with blank values instead. Never put keys in frontend code.
 
 ## Finance rules
