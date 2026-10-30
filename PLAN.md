@@ -4,11 +4,12 @@
 
 1. **Model Builder v1** ✓ done
 2. **Stock page** ← current: search a ticker, interactive price chart, key stats (52-week high/low, P/E, market cap, ratios). The Model Builder becomes a "Valuation" tab on this page.
-3. News and earnings reports as markers on the price chart.
-4. Model Builder v2 (see "Later" below).
-5. Analyst ratings and an Earnings Reviewer tab.
-6. More asset types: ETFs, then commodities and bonds.
-7. Put it online: hosting, a link for my resume, usage limits, a price-data source licensed for public display, and background photos I have the rights to (replace the two Mavericks photos).
+3. **Model Builder v1.1**: the three financial statements, and working capital in the DCF (after Milestone 2).
+4. News and earnings reports as markers on the price chart.
+5. Model Builder v2 (see "Later" below).
+6. Analyst ratings and an Earnings Reviewer tab.
+7. More asset types: ETFs, then commodities and bonds.
+8. Put it online: hosting, a link for my resume, usage limits, a price-data source licensed for public display, and background photos I have the rights to (replace the two Mavericks photos).
 
 ---
 
@@ -61,7 +62,7 @@ I can type a ticker, see real numbers I can trace to a filing, change the four a
 
 ### Decisions
 
-- **Price history:** FMP free plan, `historical-price-eod/full` (about 5 years of daily open/high/low/close/volume in one call), cached until the next day. Still personal use only; it sits behind the same swappable price module.
+- **Price history:** Tiingo free plan (about 5 years of daily open/high/low/close/volume in one call, split-adjusted), cached until the next day. Switched from FMP because FMP's free plan has no history for many smaller companies. Still personal use only; it sits behind the same swappable price module.
 - **Chart library:** TradingView Lightweight Charts: built for financial price charts, handles years of daily data, crosshair built in, and supports markers for Milestone 3. Free (Apache 2.0); show its attribution link on the chart.
 - **P/E:** price ÷ diluted EPS from the latest 10-K, labeled as annual (not trailing 12 months).
 
@@ -80,12 +81,23 @@ I can search for a company, open its page, see its price history and key stats w
 
 ---
 
+## Milestone 3: Model Builder v1.1 (a tweak to Milestone 1, after Milestone 2)
+
+**Goal:** see the full financial statements behind the model, and make free cash flow include working capital.
+
+### Steps (rough, to plan in detail when we get here)
+
+- [ ] **1. More statement lines from EDGAR.** Add the lines the DCF doesn't use yet: gross profit, SG&A, R&D, total assets, total liabilities, equity, receivables, inventory, payables, buybacks and dividends paid. Same rules: tag lists, 10-K only, source for every number, missing shows "—".
+- [ ] **2. Financials tab.** A "Financials" tab on the stock page with the income statement, balance sheet and cash flow statement laid out like a 10-K, 5 years side by side, each number linked to its filing and tag.
+- [ ] **3. Working capital in the DCF.** Free cash flow = EBIT × (1 − tax) + D&A − capex − increase in working capital, with a working-capital-to-revenue default from history (labeled with its source). Update the walkthrough, Methodology page and tests, and re-check the Coca-Cola example by hand.
+
+---
+
 ## Later (not in v1)
 
 - Sensitivity table (discount rate × long-term growth)
 - Bull / base / bear scenarios
 - Excel export with live formulas (there's a working version in `reference/old-toolkit/backend/model_builder.py`)
-- Working capital in free cash flow
 - Separate methods for banks, insurers and REITs
 - Peer comparison (P/E, EV/EBITDA vs. similar companies)
 - AI-generated risk analysis
