@@ -2,7 +2,7 @@
 
 A stock research site built from public filings. Search any US-listed company to get its own page: an interactive price chart, key stats with their sources, and a **DCF valuation built from the company's SEC 10-K filings** that shows exactly how every number was built.
 
-It's being built one piece at a time; the roadmap (news on the chart, more asset types, and more) is in [`PLAN.md`](PLAN.md).
+It's being built one piece at a time; the roadmap (more valuation tools, more asset types, and more) is in [`PLAN.md`](PLAN.md).
 
 > This is a learning and research tool, not investment advice.
 
@@ -13,11 +13,15 @@ It's being built one piece at a time; the roadmap (news on the chart, more asset
 - **Search by ticker or company name** ("coca" finds KO), with suggestions as you type and full keyboard support. It searches the SEC's own list of companies, so it costs no API calls.
 - **Header:** name, exchange, sector and industry, price and today's change.
 - **Interactive price chart** (TradingView Lightweight Charts): 1M / 3M / 6M / YTD / 1Y / 5Y, green or red by the change over the chosen range, and a crosshair showing each day's close and the change since the range began. Prices are adjusted for stock splits.
+- **Earnings on the chart:** a blue "E" on every earnings release from the last 5 years (8-Ks with Item 2.02 in EDGAR) and a dot on every 10-Q and 10-K. Hover a day to see what was filed and for which quarter; click a marker to open the filing.
+- **Latest news:** headlines from the last 30 days (Finnhub), newest first, with source and time, linking to the publisher. "About KO" (the default) keeps headlines that name the company; "All mentions" includes articles that only mention it in passing.
 - **Key stats, each with its source:** 52-week range (calculated from daily highs and lows, with dates), market cap, P/E (price ÷ diluted EPS from the latest 10-K, linked to the filing), dividend yield and beta. Missing values show "—" with a plain-English reason, such as "A fund has no earnings of its own, so it has no P/E."
 - **Financials tab:** the income statement, balance sheet and cash flow statement laid out like a 10-K, 5 fiscal years side by side. Every number links to the filing it came from (hover for the XBRL tag), totals are bold, and lines we had to calculate (e.g. Coca-Cola's total liabilities = total liabilities and equity − total equity) carry a numbered footnote.
 - **Overview | Financials | Valuation tabs** with real addresses (`#/stock/KO`, `#/stock/KO/financials`, `#/stock/KO/valuation`), so back, refresh and bookmarks work.
 
-![Financials tab: Coca-Cola's balance sheet](docs/screenshots/financials.png)
+| Latest news (Coca-Cola) | Financials tab (Coca-Cola's balance sheet) |
+|---|---|
+| ![Latest news](docs/screenshots/news.png) | ![Financials tab](docs/screenshots/financials.png) |
 
 ## The Valuation tab (Model Builder)
 
@@ -41,8 +45,9 @@ A 5-year DCF for the company, with four assumptions you can edit and watch the v
 
 ```
 Browser (React)  ──/api──▶  Vite dev proxy  ──▶  FastAPI (Python)
-                                                   ├─ edgar.py         SEC EDGAR: company search, ticker → CIK, 10-K facts (cached)
+                                                   ├─ edgar.py         SEC EDGAR: company search, ticker → CIK, 10-K facts, earnings dates (cached)
                                                    ├─ prices.py        Price, beta (Financial Modeling Prep); daily history (Tiingo)
+                                                   ├─ news.py          Company headlines (Finnhub)
                                                    ├─ stock.py         Key stats for the stock page (GET /api/stock/{ticker})
                                                    ├─ cost_of_debt.py  Rating / spread decision rules
                                                    ├─ dcf.py           The DCF: pure functions, no web code
@@ -64,6 +69,7 @@ You need **Python 3.11+** and **Node 20+**.
 - `SEC_USER_AGENT`: your name and email (the SEC requires it on every request), e.g. `Jane Doe jane@example.com`
 - `FMP_API_KEY`: a free key from [Financial Modeling Prep](https://site.financialmodelingprep.com/developer/docs)
 - `TIINGO_API_KEY`: a free token from [Tiingo](https://www.tiingo.com) (daily price history)
+- `FINNHUB_API_KEY`: a free key from [Finnhub](https://finnhub.io) (company news; optional, the page works without it)
 
 **2. Backend** (terminal 1)
 
@@ -93,7 +99,9 @@ Open http://localhost:5173 and search for a company, such as `AAPL`, `Coca-Cola`
 cd backend && source .venv/bin/activate && pytest
 ```
 
-Offline tests use small hand-made data and fake API replies; live tests against EDGAR and FMP run only when `.env` has keys.
+Offline tests use small hand-made data and fake API replies; live tests against EDGAR, FMP and Finnhub run only when `.env` has keys.
+
+If you change `.env`, restart the backend (Ctrl+C, then `uvicorn main:app --reload`): it reads the keys only when it starts.
 
 ## Checking the work
 
@@ -118,6 +126,8 @@ Every figure matches the app exactly. Note that 83% of the value comes from the 
 
 **Financial statements vs. the 10-Ks.** For AAPL, MSFT, KO, SHAK and NKE, every statement line added for the Financials tab (cost of revenue, gross profit, SG&A, R&D, receivables, inventory, current assets, total assets, payables, current liabilities, total liabilities, equity, buybacks, dividends, short-term investments, short-term debt) matches the latest 10-K's statements. Lines a company doesn't report (Shake Shack's gross profit, Coca-Cola's R&D) are blank, not zero.
 
+**Earnings dates.** Coca-Cola's markers match its announcements: the Oct 27, 2026 marker is the same SEC filing as its Q3 2026 results release, and each release is paired with the right quarter (Feb 10, 2026 → fiscal year ended Dec 31, 2025, from the 10-K). JPMorgan (thousands of filings, spread over several EDGAR files) and SPY (a fund: no earnings) work too.
+
 **Stock page numbers.** Our 52-week high and low (calculated from Tiingo's daily prices) match Financial Modeling Prep's own 52-week range to the cent for AAPL, KO, NKE, SHAK and NVDA. KO's 1-year chart change was recomputed by hand: $92.82 − $68.35 = +$24.47 (+35.80%), as shown. Nvidia's June 2024 10-for-1 split shows as a smooth line, not a 90% drop.
 
 ## Data sources and limits
@@ -125,6 +135,8 @@ Every figure matches the app exactly. Note that 83% of the value comes from the 
 - **SEC EDGAR**: free and official. Requests carry a User-Agent, stay well under 10 per second, and are cached on disk for 7 days.
 - **Financial Modeling Prep**: free plan, current end-of-day price, beta, market cap and dividend, **personal use only**.
 - **Tiingo**: free plan, about 5 years of daily prices for all US stocks (split-adjusted), **personal use only**. Each user supplies their own key.
+- **SEC EDGAR filing index** for earnings dates: 8-Ks with Item 2.02, plus 10-Q and 10-K filing days, re-checked daily.
+- **Finnhub**: free plan, company news headlines, **personal use only**. Only headline, source, date and link are kept (never article text). A month that returns Finnhub's maximum of 250 articles is split in half and asked again, so busy months aren't cut off. Without a key, the news section says so and the rest of the page works.
 - **TradingView Lightweight Charts** (Apache 2.0) draws the chart; its logo on the chart is the attribution its license asks for.
 - All price data sits behind `prices.py`, so the providers can be swapped for a source licensed for public display before the site goes public.
 - **Damodaran's rating tables** (January 2026) and the 10-year Treasury yield are copied into the config by hand, with dates.

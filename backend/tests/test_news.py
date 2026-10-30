@@ -180,3 +180,15 @@ def test_live_coca_cola_news():
     assert all(set(a) == {"id", "headline", "source", "url", "date", "published_at", "about_company"}
                for a in result["articles"])
     assert any(a["about_company"] for a in result["articles"])
+
+
+def test_this_months_news_is_downloaded_again_after_an_hour(fake_finnhub):
+    news.get_company_news("KO")
+    first = len(fake_finnhub["calls"])
+    # Make every saved month look 2 hours old.
+    for cache_file in news.CACHE_DIR.glob("finnhub_news_*.json"):
+        two_hours_ago = cache_file.stat().st_mtime - 2 * 60 * 60
+        os.utime(cache_file, (two_hours_ago, two_hours_ago))
+    news.get_company_news("KO")
+    # October (the current month) is asked for again; September, saved after it ended, is not.
+    assert fake_finnhub["calls"][first:] == [("2026-10-01", "2026-10-30")]

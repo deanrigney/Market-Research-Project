@@ -33,6 +33,7 @@ load_dotenv(BACKEND_DIR.parent / ".env")
 
 CACHE_DIR = BACKEND_DIR / "cache"
 PAST_MONTH_MAX_AGE_SECONDS = 7 * 24 * 60 * 60  # finished months barely change; re-check weekly
+CURRENT_MONTH_MAX_AGE_SECONDS = 60 * 60  # this month's news: re-check every hour, so new stories show up
 NEWS_DAYS = 30  # the "Latest news" section shows the last 30 days (the free plan goes back about a year)
 MAX_PER_REQUEST = 250  # Finnhub never returns more than this in one reply
 SECONDS_BETWEEN_REQUESTS = 0.25  # well inside the free plan's limits
@@ -111,20 +112,21 @@ def _clean(article):
 def _month_articles(ticker, first_day, today):
     """One calendar month of cleaned articles, from the disk cache when it's fresh enough.
 
-    The current month is downloaded again each new day; finished months are kept for a week.
+    The current month is downloaded again every hour; finished months are kept for a week.
     """
+    next_month = (first_day + timedelta(days=32)).replace(day=1)
+    month_end = next_month - timedelta(days=1)
+    last_day = min(month_end, today)
+
     cache_file = CACHE_DIR / f"finnhub_news_{ticker}_{first_day:%Y-%m}.json"
-    is_current_month = (first_day.year, first_day.month) == (today.year, today.month)
     if cache_file.exists():
         cached = json.loads(cache_file.read_text())
         age = time.time() - cache_file.stat().st_mtime
-        if (is_current_month and cached["fetched_date"] == today.isoformat()) or (
-            not is_current_month and age < PAST_MONTH_MAX_AGE_SECONDS
-        ):
+        # A copy saved before the month ended is missing its last days, so it only lasts an hour.
+        complete = cached["fetched_date"] > month_end.isoformat()
+        if age < (PAST_MONTH_MAX_AGE_SECONDS if complete else CURRENT_MONTH_MAX_AGE_SECONDS):
             return cached["articles"]
 
-    next_month = (first_day + timedelta(days=32)).replace(day=1)
-    last_day = min(next_month - timedelta(days=1), today)
     articles = [_clean(a) for a in _fetch_window(ticker, first_day, last_day) if a.get("headline") and a.get("url")]
     CACHE_DIR.mkdir(exist_ok=True)
     cache_file.write_text(json.dumps({"fetched_date": today.isoformat(), "articles": articles}))

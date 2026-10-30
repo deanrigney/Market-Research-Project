@@ -5,8 +5,8 @@
 1. **Model Builder v1** ✓ done
 2. **Stock page** ✓ done: search a ticker, interactive price chart, key stats (52-week high/low, P/E, market cap, ratios). The Model Builder becomes a "Valuation" tab on this page.
 3. **Model Builder v1.1** ✓ done: the three financial statements, and working capital in the DCF.
-4. Earnings on the price chart, and a latest-news section. ← in progress
-5. Model Builder v2 (see "Later" below).
+4. **Earnings on the chart, latest news** ✓ done: earnings releases and filings marked on the price chart, and a "Latest news" section.
+5. Model Builder v2 (see "Later" below). ← next
 6. Analyst ratings and an Earnings Reviewer tab.
 7. More asset types: ETFs, then commodities and bonds.
 8. Put it online: hosting, a link for my resume, usage limits, a price-data source licensed for public display, and background photos I have the rights to (replace the two Mavericks photos).
@@ -112,10 +112,15 @@ I can search for a company, open its page, see its price history and key stats w
 
 - [x] **1. Earnings markers on the chart.** `GET /api/stock/{ticker}/events`: earnings releases (8-K Item 2.02), 10-Qs and 10-Ks from the last 5 years, each paired with its quarter and linked to EDGAR. Blue "E" markers and silver report dots on the chart; hovering a day says what was filed, clicking a marker opens the filing.
   - Checked against Coca-Cola: the Oct 27, 2026 release is the same filing as its Q3 2026 announcement. JPM (lots of filings) and SPY (a fund, no events) work too.
-- [x] **2. News from Finnhub.** `news.py`: one call per month (originally for the last year, now 30 days), cached (past months for a week, the current month until the next day), duplicates removed. `GET /api/stock/{ticker}/news`. If the key is missing or Finnhub is down, the page still works and says so.
+- [x] **2. News from Finnhub.** `news.py`: one call per month (originally for the last year, now 30 days), cached (past months for a week, the current month for an hour), duplicates removed. `GET /api/stock/{ticker}/news`. If the key is missing or Finnhub is down, the page still works and says so.
   - A month that comes back full (250 articles) is split in half and asked again, so busy months aren't cut off: Coca-Cola has about 2,900 headlines a year.
 - [x] **3. Latest news section.** A "Latest news" card on the Overview tab: the last 30 days of headlines, newest first, with source, time and a link to the publisher; 10 at a time with "Show more". Headlines that name the company or its ticker are marked, and an "About {ticker}" / "All mentions" toggle (about the company by default) hides the loosely related ones.
-- [ ] **4. Polish and check.** Phone layout, no-key state, README, Methodology data sources and CLAUDE.md updated with Finnhub.
+- [x] **4. Polish and check.** Phone layout, no-key state, README, Methodology data sources and CLAUDE.md updated with Finnhub.
+  - This month's news is re-checked every hour (not once a day), so new stories show up; a month saved before it ended is refreshed too.
+
+### Done means
+
+I can see on the chart when a company reported earnings, open the filing from the marker, and read the company's latest headlines on its page.
 
 ---
 

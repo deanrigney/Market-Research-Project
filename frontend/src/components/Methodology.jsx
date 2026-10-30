@@ -259,6 +259,18 @@ export default function Methodology({ lastResult }) {
           adjusted for stock splits (a 4-for-1 split divides every earlier price by 4, so the chart doesn't show a fake
           crash) but not for dividends. Cached until the next day.
         </p>
+        <p>
+          <strong>Earnings markers on the chart: SEC EDGAR</strong> filing index. An earnings release is an 8-K that
+          lists Item 2.02 ("Results of Operations and Financial Condition"), the item companies use to announce
+          quarterly results. Each is paired with the 10-Q or 10-K filed for that quarter. 10-Qs and 10-Ks are marked on
+          the day they were filed. Re-checked daily.
+        </p>
+        <p>
+          <strong>Latest news: Finnhub</strong>, free plan: headlines from the last 30 days, 60 requests a minute,
+          personal use only. Only the headline, source, date and link are shown; the article stays on the publisher's
+          site. "About" a company means the headline names it (its SEC name without endings like "Inc.") or shows its
+          ticker like "(KO)" or "$KO". This month's news is re-checked every hour.
+        </p>
       </Section>
 
       <Section title="Limitations">
