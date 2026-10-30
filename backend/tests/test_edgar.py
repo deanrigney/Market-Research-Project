@@ -180,6 +180,63 @@ def test_reported_operating_income_wins_over_fallback():
     assert op["tag"] == "OperatingIncomeLoss"
 
 
+def test_sga_falls_back_to_selling_plus_general_and_administrative():
+    # Microsoft reports no SG&A total: 26,710 sales and marketing + 7,956 G&A = 34,666
+    facts = make_facts({
+        "Revenues": [fact(1000, "2026-06-30", start="2025-07-01")],
+        "SellingAndMarketingExpense": [fact(26710, "2026-06-30", start="2025-07-01")],
+        "GeneralAndAdministrativeExpense": [fact(7956, "2026-06-30", start="2025-07-01")],
+    })
+    sga = edgar.extract_financials(facts)[0]["items"]["sga"]
+    assert sga["value"] == 34666
+    assert sga["tag"] == "SellingAndMarketingExpense + GeneralAndAdministrativeExpense"
+
+
+def test_sga_with_only_one_part_stays_missing():
+    # Adding up only half of SG&A would understate it, so it's left blank instead.
+    facts = make_facts({
+        "Revenues": [fact(1000, "2026-06-30", start="2025-07-01")],
+        "GeneralAndAdministrativeExpense": [fact(7956, "2026-06-30", start="2025-07-01")],
+    })
+    assert edgar.extract_financials(facts)[0]["items"]["sga"] is None
+
+
+def test_total_liabilities_from_balance_sheet_equation():
+    # Coca-Cola reports no total liabilities line: 104,816 - total equity 34,275 = 70,541.
+    # Total equity includes minority owners (34,275), not just Coca-Cola's shareholders (32,169).
+    facts = make_facts({
+        "Revenues": [fact(1000, "2025-12-31", start="2025-01-01")],
+        "LiabilitiesAndStockholdersEquity": [fact(104816, "2025-12-31")],
+        "StockholdersEquity": [fact(32169, "2025-12-31")],
+        "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest": [fact(34275, "2025-12-31")],
+    })
+    items = edgar.extract_financials(facts)[0]["items"]
+    assert items["total_liabilities"]["value"] == 70541
+    assert "minus total equity" in items["total_liabilities"]["note"]
+    assert items["equity"]["value"] == 32169  # the equity line itself is the shareholders' part
+
+
+def test_reported_total_liabilities_wins():
+    facts = make_facts({
+        "Revenues": [fact(1000, "2025-12-31", start="2025-01-01")],
+        "Liabilities": [fact(600, "2025-12-31")],
+        "LiabilitiesAndStockholdersEquity": [fact(1000, "2025-12-31")],
+        "StockholdersEquity": [fact(350, "2025-12-31")],
+    })
+    liabilities = edgar.extract_financials(facts)[0]["items"]["total_liabilities"]
+    assert liabilities["value"] == 600
+    assert liabilities["tag"] == "Liabilities"
+
+
+def test_inventory_falls_back_to_finished_goods():
+    # Nike's inventory is all finished goods, so it only reports this tag.
+    facts = make_facts({
+        "Revenues": [fact(1000, "2026-05-31", start="2025-06-01")],
+        "InventoryFinishedGoodsNetOfReserves": [fact(7501, "2026-05-31")],
+    })
+    assert edgar.extract_financials(facts)[0]["items"]["inventory"]["value"] == 7501
+
+
 COMPANY_LIST = {str(i): c for i, c in enumerate([
     {"cik_str": 320193, "ticker": "AAPL", "title": "Apple Inc."},
     {"cik_str": 1, "ticker": "APLE", "title": "Apple Hospitality REIT, Inc."},
@@ -249,6 +306,19 @@ def test_real_company_has_five_years_with_sources(ticker):
         for record in items.values():
             if record is not None:
                 assert record["tag"]
+
+
+@needs_sec
+@pytest.mark.parametrize("ticker", ["AAPL", "MSFT", "KO", "SHAK", "NKE"])
+def test_real_company_has_balance_sheet_totals(ticker):
+    # Every company has these, even where we calculate total liabilities ourselves.
+    for year in edgar.get_financials(ticker)["years"][-2:]:
+        items = year["items"]
+        for item in ["current_assets", "total_assets", "current_liabilities", "total_liabilities", "equity"]:
+            assert items[item] is not None, f"{ticker} {year['fiscal_year_end']} is missing {item}"
+        # The balance sheet must balance: assets = liabilities + equity (+ minority owners' share).
+        gap = items["total_assets"]["value"] - items["total_liabilities"]["value"] - items["equity"]["value"]
+        assert 0 <= gap < 0.05 * items["total_assets"]["value"]
 
 
 @needs_sec

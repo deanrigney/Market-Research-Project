@@ -67,6 +67,21 @@ FLOW_TAGS = {
     ],
     # Diluted earnings per share, as printed on the income statement (dollars per share).
     "eps_diluted": ["EarningsPerShareDiluted", "EarningsPerShareBasicAndDiluted"],
+    # Income statement lines for the Financials tab (not used by the DCF).
+    "cost_of_revenue": [
+        "CostOfRevenue",
+        "CostOfGoodsAndServicesSold",
+        "CostOfGoodsSold",
+        "CostOfGoodsAndServiceExcludingDepreciationDepletionAndAmortization",
+    ],
+    "gross_profit": ["GrossProfit"],
+    "research_development": [
+        "ResearchAndDevelopmentExpense",
+        "ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost",
+    ],
+    # Cash flow statement: cash paid to shareholders.
+    "buybacks": ["PaymentsForRepurchaseOfCommonStock"],
+    "dividends_paid": ["PaymentsOfDividends", "PaymentsOfDividendsCommonStock"],
 }
 
 # "Instant" items are a snapshot on one date (the balance sheet).
@@ -76,6 +91,17 @@ INSTANT_TAGS = {
         "CashCashEquivalentsRestrictedCashAndRestrictedCashEquivalents",
         "Cash",
     ],
+    # Balance sheet lines for the Financials tab (and working capital later).
+    "receivables": ["AccountsReceivableNetCurrent", "ReceivablesNetCurrent"],
+    # Nike's inventory is all finished goods, so it only reports the second tag.
+    "inventory": ["InventoryNet", "InventoryFinishedGoodsNetOfReserves"],
+    "current_assets": ["AssetsCurrent"],
+    "total_assets": ["Assets"],
+    # Some companies (Coca-Cola) report payables together with accrued expenses in one line.
+    "payables": ["AccountsPayableCurrent", "AccountsPayableAndAccruedLiabilitiesCurrent"],
+    "current_liabilities": ["LiabilitiesCurrent"],
+    # Equity belonging to the company's own shareholders (not minority owners of subsidiaries).
+    "equity": ["StockholdersEquity", "StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest"],
 }
 
 # Total debt has no single standard tag, so we add up its parts.
@@ -92,10 +118,20 @@ DA_PART_TAGS = [["Depreciation"], ["AmortizationOfIntangibleAssets"]]
 # If a company reports no operating income line (Nike, for example), build it as
 # gross profit - operating expenses. Use the operating-expenses total if there is one,
 # otherwise SG&A, minus R&D too if it's reported separately.
-GROSS_PROFIT_TAGS = ["GrossProfit"]
+GROSS_PROFIT_TAGS = FLOW_TAGS["gross_profit"]
 OPERATING_EXPENSES_TOTAL_TAGS = ["OperatingExpenses"]
 SGA_TAGS = ["SellingGeneralAndAdministrativeExpense"]
-RND_TAGS = ["ResearchAndDevelopmentExpense", "ResearchAndDevelopmentExpenseExcludingAcquiredInProcessCost"]
+RND_TAGS = FLOW_TAGS["research_development"]
+
+# If a company reports no SG&A total (Microsoft, for example), add selling + general and administrative.
+SGA_PART_TAGS = [["SellingAndMarketingExpense", "SellingExpense"], ["GeneralAndAdministrativeExpense"]]
+
+# If a company reports no total liabilities line (Coca-Cola, Nike), calculate it from the
+# balance sheet equation: total liabilities = (total liabilities + equity) - total equity.
+# Total equity here must include minority owners' share, or it would be counted as a liability.
+LIABILITIES_TAGS = ["Liabilities"]
+LIABILITIES_AND_EQUITY_TAGS = ["LiabilitiesAndStockholdersEquity"]
+TOTAL_EQUITY_TAGS = ["StockholdersEquityIncludingPortionAttributableToNoncontrollingInterest", "StockholdersEquity"]
 
 SHARE_ITEMS = {"diluted_shares"}  # measured in shares, not dollars
 PER_SHARE_ITEMS = {"eps_diluted"}  # measured in dollars per share
@@ -109,21 +145,43 @@ def _unit(item):
         return "USD/shares"
     return "USD"
 
-ITEM_ORDER = [
-    "revenue",
-    "operating_income",
-    "pretax_income",
-    "income_tax",
-    "net_income",
-    "interest_expense",
-    "depreciation_amortization",
-    "capex",
-    "operating_cash_flow",
-    "cash",
-    "total_debt",
-    "diluted_shares",
-    "eps_diluted",
-]
+# The order items are printed in, grouped by financial statement.
+STATEMENTS = {
+    "Income statement": [
+        "revenue",
+        "cost_of_revenue",
+        "gross_profit",
+        "sga",
+        "research_development",
+        "operating_income",
+        "interest_expense",
+        "pretax_income",
+        "income_tax",
+        "net_income",
+        "eps_diluted",
+        "diluted_shares",
+    ],
+    "Balance sheet": [
+        "cash",
+        "receivables",
+        "inventory",
+        "current_assets",
+        "total_assets",
+        "payables",
+        "current_liabilities",
+        "total_debt",
+        "total_liabilities",
+        "equity",
+    ],
+    "Cash flow statement": [
+        "operating_cash_flow",
+        "depreciation_amortization",
+        "capex",
+        "buybacks",
+        "dividends_paid",
+    ],
+}
+ITEM_ORDER = [item for items in STATEMENTS.values() for item in items]
 
 
 class EdgarError(Exception):
@@ -364,6 +422,37 @@ def _operating_income(facts, end_date):
     }
 
 
+def _sga(facts, end_date):
+    """SG&A, or selling + general and administrative expenses if there's no SG&A total."""
+    total = _pick(facts, SGA_TAGS, True, end_date)
+    if total is not None:
+        return total
+    parts = [_pick(facts, tags, True, end_date) for tags in SGA_PART_TAGS]
+    if None in parts:
+        return None  # with only one part we'd understate SG&A, so leave it missing
+    return _sum_of_parts(
+        parts, "No SG&A total reported, so this adds selling and general and administrative expenses."
+    )
+
+
+def _total_liabilities(facts, end_date):
+    """Total liabilities, or (total liabilities + equity) - total equity if there's no total line."""
+    reported = _pick(facts, LIABILITIES_TAGS, False, end_date)
+    if reported is not None:
+        return reported
+    both = _pick(facts, LIABILITIES_AND_EQUITY_TAGS, False, end_date)
+    equity = _pick(facts, TOTAL_EQUITY_TAGS, False, end_date)
+    if both is None or equity is None:
+        return None
+    return {
+        "value": both["value"] - equity["value"],
+        "tag": f"{both['tag']} − {equity['tag']}",
+        "components": [both, equity],
+        "note": "No total liabilities line reported, so this is total liabilities and equity minus total equity. "
+        "Any redeemable (temporary) equity is counted as a liability.",
+    }
+
+
 def _fiscal_year_ends(facts):
     """The period end dates of the company's fiscal years, oldest first."""
     end_dates = set()
@@ -373,7 +462,7 @@ def _fiscal_year_ends(facts):
 
 
 def extract_financials(facts):
-    """The last 5 fiscal years of the items the DCF needs.
+    """The last 5 fiscal years of the items the DCF needs, plus the other main statement lines.
 
     Returns a list of years, oldest first. Each item is a source record
     ({value, tag, form, filed, accn}) or None if the company didn't report it.
@@ -388,6 +477,8 @@ def extract_financials(facts):
         items["operating_income"] = _operating_income(facts, end_date)
         items["depreciation_amortization"] = _depreciation_amortization(facts, end_date)
         items["total_debt"] = _total_debt(facts, end_date)
+        items["sga"] = _sga(facts, end_date)
+        items["total_liabilities"] = _total_liabilities(facts, end_date)
         years.append({"fiscal_year_end": end_date, "items": items})
     return years
 
@@ -415,18 +506,20 @@ def print_table(data):
     years = data["years"]
     header = f"{'':<28}" + "".join(f"{y['fiscal_year_end']:>14}" for y in years)
     print(header)
-    print("-" * len(header))
-    for item in ITEM_ORDER:
-        row = f"{item:<28}"
-        for year in years:
-            record = year["items"][item]
-            if record is None:
-                row += f"{'—':>14}"
-            elif item in PER_SHARE_ITEMS:
-                row += f"{record['value']:>14,.2f}"  # dollars per share, not millions
-            else:
-                row += f"{record['value'] / 1e6:>14,.0f}"
-        print(row)
+    for statement, items in STATEMENTS.items():
+        print("-" * len(header))
+        print(statement.upper())
+        for item in items:
+            row = f"{item:<28}"
+            for year in years:
+                record = year["items"][item]
+                if record is None:
+                    row += f"{'—':>14}"
+                elif item in PER_SHARE_ITEMS:
+                    row += f"{record['value']:>14,.2f}"  # dollars per share, not millions
+                else:
+                    row += f"{record['value'] / 1e6:>14,.0f}"
+            print(row)
 
     print("\nSources (tag used, and the filing for the latest year):")
     latest = years[-1]["items"]
