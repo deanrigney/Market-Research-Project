@@ -69,7 +69,7 @@ I can type a ticker, see real numbers I can trace to a filing, change the four a
 
 - [x] **1. Price history.** `get_price_history(ticker)` in `prices.py` (daily OHLCV, cached for the day) and `GET /api/stock/{ticker}/history`. Tests with fake replies plus one live test.
 - [x] **2. Key stats.** `GET /api/stock/{ticker}`: name, sector, industry, price and day change, 52-week high/low (calculated from the history), market cap, P/E (latest 10-K diluted EPS; add the EPS tag to the EDGAR extraction), dividend yield, beta. Each stat says where it came from; missing ones show "—".
-- [ ] **3. Search.** `GET /api/search?q=` over the SEC ticker list (cached, no FMP calls), matching ticker or company name. Search box with suggestions as you type, keyboard friendly.
+- [x] **3. Search.** `GET /api/search?q=` over the SEC ticker list (cached, no FMP calls), matching ticker or company name. Search box with suggestions as you type, keyboard friendly.
 - [ ] **4. Stock page layout.** Header (name, ticker, price, change pill), stats grid, and Overview | Valuation tabs; the Model Builder moves into Valuation. Addresses like `#/stock/AAPL` and `#/stock/AAPL/valuation` so back and bookmarks work.
 - [ ] **5. Interactive chart.** Lightweight Charts with 1M / 3M / 6M / YTD / 1Y / 5Y ranges, a crosshair showing date and price, green/red by the change over the chosen range, Mavericks colors, works on a phone.
 - [ ] **6. Polish and check.** Loading, empty and error states; phone layout. Check our 52-week high/low against FMP's own range for 5 tickers. Update the README and screenshots.
