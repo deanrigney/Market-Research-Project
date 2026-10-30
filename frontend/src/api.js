@@ -55,3 +55,8 @@ export function fetchStock(ticker, signal) {
 export function fetchHistory(ticker, signal) {
   return request(`/api/stock/${encodeURIComponent(ticker)}/history`, { signal })
 }
+
+// The three financial statements for the Financials tab.
+export function fetchFinancials(ticker, signal) {
+  return request(`/api/stock/${encodeURIComponent(ticker)}/financials`, { signal })
+}

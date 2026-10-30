@@ -10,6 +10,7 @@ import TickerForm from './components/TickerForm'
 // Which page to show comes from the part of the address after "#":
 //   #/                       -> home (search)
 //   #/stock/AAPL             -> Apple's page, Overview tab
+//   #/stock/AAPL/financials  -> Apple's page, Financials tab
 //   #/stock/AAPL/valuation   -> Apple's page, Valuation tab
 //   #/methodology            -> Methodology (the older "#methodology" works too)
 function readAddress() {
@@ -19,7 +20,7 @@ function readAddress() {
     return {
       page: 'stock',
       ticker: decodeURIComponent(ticker).toUpperCase(),
-      tab: tab === 'valuation' ? 'valuation' : 'overview',
+      tab: ['financials', 'valuation'].includes(tab) ? tab : 'overview',
     }
   }
   return { page: 'home' }

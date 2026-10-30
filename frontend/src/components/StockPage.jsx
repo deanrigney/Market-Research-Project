@@ -3,17 +3,20 @@ import { AnimatePresence } from 'motion/react'
 import { fetchStock } from '../api'
 import { percent, perShare } from '../format'
 import { Card, Reveal } from './Card'
+import FinancialsTab from './FinancialsTab'
 import PriceChart from './PriceChart'
 import StatsGrid from './StatsGrid'
 import ValuationTab from './ValuationTab'
 
 const TABS = [
   { id: 'overview', label: 'Overview' },
+  { id: 'financials', label: 'Financials' },
   { id: 'valuation', label: 'Valuation' },
 ]
 
-// One company's page: header, then Overview | Valuation tabs.
-// The ticker and tab come from the address (#/stock/AAPL or #/stock/AAPL/valuation), so App passes them in.
+// One company's page: header, then Overview | Financials | Valuation tabs.
+// The ticker and tab come from the address (#/stock/AAPL, #/stock/AAPL/financials or
+// #/stock/AAPL/valuation), so App passes them in.
 export default function StockPage({ ticker, tab, onModelResult }) {
   // The latest answer, labeled with the ticker it's for: {ticker, stock} or {ticker, error}.
   const [answer, setAnswer] = useState(null)
@@ -62,7 +65,11 @@ export default function StockPage({ ticker, tab, onModelResult }) {
       )}
 
       <AnimatePresence mode="wait">
-        {tab === 'valuation' && !unknown ? (
+        {tab === 'financials' && !unknown ? (
+          <Reveal key={`financials-${ticker}`}>
+            <FinancialsTab ticker={ticker} />
+          </Reveal>
+        ) : tab === 'valuation' && !unknown ? (
           <Reveal key={`valuation-${ticker}`}>
             <ValuationTab
               ticker={ticker}

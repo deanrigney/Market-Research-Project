@@ -23,6 +23,7 @@ ERROR_STATUS = {
     "edgar_error": 502,
     "etf": 422,
     "model_error": 422,
+    "no_financials": 404,
 }
 
 
@@ -69,6 +70,15 @@ def stock_overview(ticker: str):
     """Name, price and key stats (52-week range, market cap, P/E, dividend yield, beta), each with its source."""
     try:
         return stock.get_stock_overview(ticker)
+    except stock.StockError as error:
+        return error_response(error.code, error.message)
+
+
+@app.get("/api/stock/{ticker}/financials")
+def financial_statements(ticker: str):
+    """Income statement, balance sheet and cash flow statement: 5 years from the 10-Ks, each number with its source."""
+    try:
+        return stock.get_statements(ticker)
     except stock.StockError as error:
         return error_response(error.code, error.message)
 

@@ -174,3 +174,59 @@ def test_real_apple_model():
     body = response.json()
     assert body["company"]["name"] == "Apple Inc."
     assert body["valuation"]["value_per_share"] > 0
+
+
+# --- Financials tab ----------------------------------------------------------
+
+
+def test_financials_has_three_statements_with_sources(fake_data):
+    body = client.get("/api/stock/FAKE/financials").json()
+    assert [s["name"] for s in body["statements"]] == ["Income statement", "Balance sheet", "Cash flow statement"]
+    assert len(body["fiscal_year_ends"]) == 5
+    revenue = body["statements"][0]["lines"][0]
+    assert revenue["label"] == "Revenue" and revenue["unit"] == "usd"
+    assert revenue["values"][-1]["tag"] == "FakeTag"  # every number keeps its source
+    assert body["industry_warning"] is None
+
+
+def test_financials_missing_line_is_none_not_guessed(fake_data):
+    # The fake company reports no cost of revenue, so every year is None.
+    income = client.get("/api/stock/FAKE/financials").json()["statements"][0]
+    cost = next(line for line in income["lines"] if line["item"] == "cost_of_revenue")
+    assert cost["values"] == [None] * 5
+
+
+def test_financials_totals_and_units(fake_data):
+    lines = {line["item"]: line for s in client.get("/api/stock/FAKE/financials").json()["statements"]
+             for line in s["lines"]}
+    assert lines["gross_profit"]["total"] and not lines["revenue"]["total"]
+    assert lines["eps_diluted"]["unit"] == "per_share"
+    assert lines["diluted_shares"]["unit"] == "shares"
+
+
+def test_financials_bank_gets_warning(fake_data):
+    fake_data["sic"] = "6021"
+    warning = client.get("/api/stock/FAKE/financials").json()["industry_warning"]
+    assert "bank" in warning
+
+
+def test_financials_without_10k_explains_why(fake_data, monkeypatch):
+    def no_filings(ticker):
+        raise edgar.EdgarError("EDGAR has no data at https://...")
+    monkeypatch.setattr(edgar, "get_financials", no_filings)
+    response = client.get("/api/stock/SPY/financials")
+    assert response.status_code == 404
+    assert "Funds (ETFs)" in response.json()["error"]["message"]
+
+
+def test_financials_label_follows_a_wider_tag(fake_data, monkeypatch):
+    # Coca-Cola reports payables together with accrued expenses, so the label must say so.
+    def with_wide_payables(ticker):
+        data = fake_financials(ticker.upper())
+        for year in data["years"]:
+            year["items"]["payables"] = record(500, "AccountsPayableAndAccruedLiabilitiesCurrent")
+        return data
+    monkeypatch.setattr(edgar, "get_financials", with_wide_payables)
+    balance = client.get("/api/stock/FAKE/financials").json()["statements"][1]
+    payables = next(line for line in balance["lines"] if line["item"] == "payables")
+    assert payables["label"] == "Accounts payable & accrued expenses"

@@ -9,8 +9,10 @@ so it costs no extra FMP calls beyond what the page already needs.
 
 from datetime import date, timedelta
 
+import dcf
 import edgar
 import prices
+from model import industry_kind
 
 
 class StockError(Exception):
@@ -127,4 +129,119 @@ def get_stock_overview(ticker):
         "has_history": history is not None,
         "history_note": history_note,  # why there's no chart, if there isn't one
         "stats": stats,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Financial statements (the Financials tab)
+# ---------------------------------------------------------------------------
+
+# Plain-English names for each line, in the words a 10-K uses.
+LINE_LABELS = {
+    "revenue": "Revenue",
+    "cost_of_revenue": "Cost of revenue",
+    "gross_profit": "Gross profit",
+    "sga": "Selling, general & administrative",
+    "research_development": "Research & development",
+    "operating_income": "Operating income",
+    "interest_expense": "Interest expense",
+    "pretax_income": "Income before taxes",
+    "income_tax": "Income tax",
+    "net_income": "Net income",
+    "eps_diluted": "Diluted EPS",
+    "diluted_shares": "Diluted shares",
+    "cash": "Cash & equivalents",
+    "receivables": "Accounts receivable",
+    "inventory": "Inventory",
+    "current_assets": "Total current assets",
+    "total_assets": "Total assets",
+    "payables": "Accounts payable",
+    "current_liabilities": "Total current liabilities",
+    "total_debt": "Total debt",
+    "total_liabilities": "Total liabilities",
+    "equity": "Shareholders' equity",
+    "operating_cash_flow": "Cash from operations",
+    "depreciation_amortization": "Depreciation & amortization",
+    "capex": "Capital expenditures",
+    "buybacks": "Share buybacks",
+    "dividends_paid": "Dividends paid",
+}
+
+# Subtotals and totals, shown in bold like on a real statement.
+TOTAL_LINES = {"gross_profit", "operating_income", "net_income", "current_assets", "total_assets",
+               "current_liabilities", "total_liabilities", "equity", "operating_cash_flow"}
+
+
+def _line_unit(item):
+    """How the frontend should format a line: dollars, dollars per share, or a share count."""
+    if item in edgar.PER_SHARE_ITEMS:
+        return "per_share"
+    if item in edgar.SHARE_ITEMS:
+        return "shares"
+    return "usd"
+
+
+def _label(item, values):
+    """The line's name, adjusted when the company's tag covers more than the usual line."""
+    tags = {record["tag"] for record in values if record}
+    if item == "payables" and "AccountsPayableAndAccruedLiabilitiesCurrent" in tags:
+        return "Accounts payable & accrued expenses"  # Coca-Cola reports the two together
+    return LINE_LABELS[item]
+
+
+def get_statements(ticker):
+    """The three financial statements, 5 fiscal years each, every number with its source.
+
+    Lines are in edgar.STATEMENTS order. Each value is EDGAR's source record
+    ({value, tag, form, filed, accn}, plus a note when we calculated it) or None if not reported.
+    """
+    ticker = ticker.strip().upper()
+    try:
+        edgar.get_cik(ticker)
+    except edgar.EdgarError as error:
+        code = "unknown_ticker" if "not found" in str(error) else "edgar_error"
+        raise StockError(code, str(error)) from error
+    try:
+        financials = edgar.get_financials(ticker)
+    except edgar.EdgarError as error:
+        raise StockError(
+            "no_financials",
+            f"SEC EDGAR has no 10-K financial statements for {ticker}. Funds (ETFs) and some foreign "
+            "companies don't file them.",
+        ) from error
+
+    years = financials["years"]
+    statements = [
+        {
+            "name": name,
+            "lines": [
+                {
+                    "item": item,
+                    "label": _label(item, [year["items"].get(item) for year in years]),
+                    "total": item in TOTAL_LINES,
+                    "unit": _line_unit(item),
+                    "values": [year["items"].get(item) for year in years],
+                }
+                for item in items
+            ],
+        }
+        for name, items in edgar.STATEMENTS.items()
+    ]
+
+    # Banks, insurers and REITs organize their statements differently, so many lines will be blank.
+    kind = industry_kind(financials["sic"], dcf.load_config())
+    warning = None
+    if kind:
+        warning = (f"This company looks like a {kind['name']} (SIC {int(financials['sic'])}). Its statements are "
+                   "organized differently from a typical company's (a bank has no gross profit or inventory, for "
+                   "example), so some lines here are blank or don't mean quite the same thing.")
+
+    return {
+        "ticker": ticker,
+        "cik": financials["cik"],
+        "name": financials["name"],
+        "fiscal_year_ends": [year["fiscal_year_end"] for year in years],
+        "statements": statements,
+        "industry_warning": warning,
+        "source": "SEC EDGAR, annual 10-K filings (XBRL company facts)",
     }

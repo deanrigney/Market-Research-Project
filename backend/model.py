@@ -58,17 +58,24 @@ def history_table(years, plain, tax_rate):
     return rows
 
 
-def industry_warning(sic, config):
-    """A warning if the company is a bank, insurer or REIT, judged by SIC code."""
+def industry_kind(sic, config):
+    """The industry entry from the config ("bank", "insurer", "REIT") if the SIC code is one, else None."""
     if not sic:
         return None
     code = int(sic)
     for kind in config["industry_warnings"]["kinds"]:
-        in_range = any(low <= code <= high for low, high in kind["sic_ranges"])
-        if in_range:
-            return (f"This company looks like a {kind['name']} (SIC {code}). {kind['why']} "
-                    "Treat this DCF result with extra caution.")
+        if any(low <= code <= high for low, high in kind["sic_ranges"]):
+            return kind
     return None
+
+
+def industry_warning(sic, config):
+    """A warning if the company is a bank, insurer or REIT, judged by SIC code."""
+    kind = industry_kind(sic, config)
+    if kind is None:
+        return None
+    return (f"This company looks like a {kind['name']} (SIC {int(sic)}). {kind['why']} "
+            "Treat this DCF result with extra caution.")
 
 
 def _json_safe(value):
