@@ -14,6 +14,7 @@ const ROWS = [
   { label: 'Revenue growth', show: (year) => percent(year.revenue_growth), color: (year) => upDown(year.revenue_growth) },
   { label: 'Operating income', show: (year) => millions(year.items.operating_income?.value ?? null) },
   { label: 'Operating margin', show: (year) => percent(year.operating_margin) },
+  { label: 'Change in working capital', show: (year) => millions(year.change_in_working_capital ?? null) },
   { label: 'Free cash flow*', show: (year) => millions(year.free_cash_flow) },
 ]
 
@@ -26,6 +27,10 @@ const SOURCE_ITEMS = [
   ['income_tax', 'Income tax'],
   ['pretax_income', 'Pre-tax income'],
   ['cash', 'Cash'],
+  ['short_term_investments', 'Short-term investments'],
+  ['current_assets', 'Current assets'],
+  ['current_liabilities', 'Current liabilities'],
+  ['short_term_debt', 'Short-term debt'],
   ['total_debt', 'Total debt'],
   ['diluted_shares', 'Diluted shares'],
 ]

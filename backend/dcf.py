@@ -18,7 +18,9 @@ CONFIG_PATH = Path(__file__).parent / "dcf_config.toml"
 EDITABLE = ("revenue_growth", "operating_margin", "discount_rate", "long_term_growth")
 
 NOTES = [
-    "Free cash flow leaves out changes in working capital (v1 simplification).",
+    "Working capital is non-cash working capital: current assets minus cash and short-term investments, "
+    "minus current liabilities other than short-term debt. One-off items (such as assets held for sale or a "
+    "large accrued payment) can swing it; the 3-year average only partly smooths that.",
     "Cash is cash and cash equivalents only; marketable securities are not added.",
     "Debt is borrowings only; lease liabilities are not included.",
     "Shares are the latest year's weighted-average diluted shares.",
@@ -64,6 +66,23 @@ def _average_ratio(years, numerator, denominator="revenue"):
     return (sum(ratios) / len(ratios), len(ratios)) if ratios else (None, 0)
 
 
+def working_capital(year):
+    """Non-cash working capital: the cash tied up in running the business day to day.
+
+    (current assets - cash - short-term investments) - (current liabilities - short-term debt).
+    Cash and investments are left out because the DCF adds cash separately; short-term debt is
+    left out because it's already counted as debt.
+    Example: 500 current assets, 100 cash, 50 investments, 300 current liabilities, 40 short-term debt
+    -> (500 - 100 - 50) - (300 - 40) = 350 - 260 = 90.
+    Returns None if the company doesn't report current assets and current liabilities (e.g. banks).
+    """
+    if year.get("current_assets") is None or year.get("current_liabilities") is None:
+        return None
+    operating_assets = year["current_assets"] - (year.get("cash") or 0) - (year.get("short_term_investments") or 0)
+    operating_liabilities = year["current_liabilities"] - (year.get("short_term_debt") or 0)
+    return operating_assets - operating_liabilities
+
+
 def historical_defaults(history, config):
     """Starting assumptions taken from the company's own history.
 
@@ -93,6 +112,20 @@ def historical_defaults(history, config):
         value, count = _average_ratio(last_3, item)
         source = f"{count}-year average {label}" if count else f"Not reported, so no {label} available"
         defaults[name] = {"value": value, "source": source}
+
+    # Working capital as % of revenue. Missing (e.g. a bank) means working capital changes are
+    # left out, and the source says so; it never stops the model.
+    ratios = [working_capital(y) / y["revenue"] for y in last_3 if working_capital(y) is not None and y.get("revenue")]
+    if ratios:
+        defaults["working_capital_pct_revenue"] = {
+            "value": sum(ratios) / len(ratios),
+            "source": f"{len(ratios)}-year average non-cash working capital as % of revenue",
+        }
+    else:
+        defaults["working_capital_pct_revenue"] = {
+            "value": None,
+            "source": "Not reported (no current assets and liabilities), so working capital changes are left out",
+        }
 
     # Tax: total tax / total pre-tax income over 3 years. Adding the years up first
     # stops one odd year (e.g. a tax refund) from swinging the average.
@@ -153,16 +186,21 @@ def revenue_growth_path(start_growth, end_growth, years):
     return [start_growth + step * i for i in range(years)]
 
 
-def forecast(base_revenue, growth_path, operating_margin, tax_rate, da_pct, capex_pct):
+def forecast(base_revenue, growth_path, operating_margin, tax_rate, da_pct, capex_pct, wc_pct=0):
     """Free cash flow for each forecast year.
 
-    Free cash flow = operating income x (1 - tax rate) + D&A - capex.
+    Free cash flow = operating income x (1 - tax rate) + D&A - capex - increase in working capital.
     D&A is added back because it's an expense on paper, not cash going out.
+    Working capital stays the same % of revenue, so it grows by wc_pct x the increase in revenue.
+    Example: working capital 10% of revenue, revenue up $50 -> $5 more cash tied up, so FCF is $5 lower.
+    If working capital is negative (suppliers fund the business), growth releases cash instead.
     """
     rows = []
     revenue = base_revenue
     for year, growth in enumerate(growth_path, start=1):
+        previous_revenue = revenue
         revenue = revenue * (1 + growth)
+        change_in_wc = wc_pct * (revenue - previous_revenue)
         operating_income = revenue * operating_margin
         taxes = operating_income * tax_rate
         da = revenue * da_pct
@@ -176,7 +214,8 @@ def forecast(base_revenue, growth_path, operating_margin, tax_rate, da_pct, cape
             "after_tax_operating_income": operating_income - taxes,
             "depreciation_amortization": da,
             "capex": capex,
-            "free_cash_flow": operating_income - taxes + da - capex,
+            "change_in_working_capital": change_in_wc,
+            "free_cash_flow": operating_income - taxes + da - capex - change_in_wc,
         })
     return rows
 
@@ -224,8 +263,9 @@ def valuation_warnings(rows, valuation, terminal_share_limit):
     negative_years = [str(row["year"]) for row in rows if row["free_cash_flow"] < 0]
     if negative_years:
         warnings.append(
-            f"Free cash flow is negative in forecast year(s) {', '.join(negative_years)}: capex is higher "
-            "than after-tax operating income plus D&A. Check the operating margin assumption."
+            f"Free cash flow is negative in forecast year(s) {', '.join(negative_years)}: capex and the increase "
+            "in working capital are higher than after-tax operating income plus D&A. Check the operating margin "
+            "assumption."
         )
     # A share of a negative total doesn't mean anything, so only check when the value is positive.
     share = valuation["terminal_share_of_value"]
@@ -333,7 +373,7 @@ def run_dcf(company, overrides=None, config=None, ratings=None):
     # Forecast and discount each year
     growth_path = revenue_growth_path(value["revenue_growth"], config["forecast"]["growth_end"], years)
     rows = forecast(latest["revenue"], growth_path, value["operating_margin"], value["tax_rate"],
-                    value["da_pct_revenue"], value["capex_pct_revenue"])
+                    value["da_pct_revenue"], value["capex_pct_revenue"], value["working_capital_pct_revenue"] or 0)
     for row in rows:
         row["discount_factor"] = 1 / (1 + rate) ** row["year"]
         row["present_value"] = present_value(row["free_cash_flow"], rate, row["year"])

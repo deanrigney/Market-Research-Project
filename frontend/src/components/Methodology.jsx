@@ -111,8 +111,9 @@ export default function Methodology({ lastResult }) {
         <p>The model does this in five steps:</p>
         <ol className="list-decimal space-y-1 pl-5">
           <li><strong>Forecast free cash flow</strong> for {forecast.years} years: revenue → operating income → operating
-            income × (1 − tax rate) + D&A − capex. D&A is added back because it's an expense on paper, not cash
-            leaving the business; capex is cash spent on equipment and buildings.</li>
+            income × (1 − tax rate) + D&A − capex − increase in working capital. D&A is added back because it's an
+            expense on paper, not cash leaving the business; capex is cash spent on equipment and buildings; and a
+            growing business ties up more cash in working capital (see below).</li>
           <li><strong>Discount each year</strong> back to today: cash flow ÷ (1 + discount rate)^year. $100 in one year
             at 10% is worth $90.91 today; in two years, $82.64.</li>
           <li><strong>Add the terminal value</strong>, the value of every year after year {forecast.years}: next year's cash
@@ -141,7 +142,31 @@ export default function Methodology({ lastResult }) {
         <p className="text-muted">
           Not editable in v1, taken from the last 3 years of history: tax rate (total tax ÷ total pre-tax income; if
           that isn't meaningful because of losses, the {percent(forecast.statutory_tax_rate, 0)} US federal rate),
-          D&A as % of revenue, and capex as % of revenue.
+          D&A as % of revenue, capex as % of revenue, and working capital as % of revenue.
+        </p>
+      </Section>
+
+      <Section title="Working capital">
+        <p>
+          A business needs cash tied up in day-to-day operations: customers who haven't paid yet (receivables) and
+          stock on the shelves (inventory), partly offset by bills it hasn't paid its own suppliers yet (payables).
+          When the business grows, more cash gets tied up this way, and that cash isn't available to investors.
+        </p>
+        <p className="rounded-lg border border-line bg-surface-2 px-3 py-2 font-mono text-xs">
+          Working capital = (current assets − cash − short-term investments) − (current liabilities − short-term debt)
+        </p>
+        <p>
+          Cash and short-term investments are left out because the model adds cash separately; short-term debt is left
+          out because it's already counted as debt. The default is the 3-year average of working capital ÷ revenue.
+          Each forecast year, working capital grows by that share of the revenue increase, and the increase is
+          subtracted from free cash flow.
+        </p>
+        <p>
+          Example: working capital at 10% of revenue and revenue up $50 → $5 more cash tied up, so free cash flow is $5
+          lower. Many large companies (Apple, Microsoft, Coca-Cola) have <strong>negative</strong> working capital:
+          customers pay them before they pay their suppliers, so suppliers effectively fund the business and growth
+          frees up cash instead. If a company doesn't report current assets and liabilities (banks, for example),
+          working capital is left out and the model says so.
         </p>
       </Section>
 
@@ -198,7 +223,8 @@ export default function Methodology({ lastResult }) {
         <ul className="list-disc pl-5">
           <li><strong>Value per share zero or negative:</strong> forecast cash flows don't cover the debt. Simple DCFs don't
             suit companies that are only just becoming profitable.</li>
-          <li><strong>Negative forecast free cash flow:</strong> capex is higher than after-tax operating income plus D&A in some year.</li>
+          <li><strong>Negative forecast free cash flow:</strong> capex and the increase in working capital are higher than
+            after-tax operating income plus D&A in some year.</li>
           <li><strong>Terminal value above {percent(warnings.terminal_share, 0)} of the total:</strong> the answer depends mostly on the
             long-term growth and discount rate guesses.</li>
         </ul>
@@ -220,7 +246,7 @@ export default function Methodology({ lastResult }) {
           year. When a later filing restates a year, the most recent number is used. Companies label the same item with
           different XBRL tags, so each item tries a list of tags in order and records which one it used. Total debt is
           long-term debt + its current part + short-term borrowings; D&A falls back to depreciation + intangible
-          amortization when there's no total. Missing values show as "—" and are never estimated. Downloads are cached
+          amortization when there's no total. Calculated lines are labeled on the Financials tab. Missing values show as "—" and are never estimated. Downloads are cached
           for 7 days.
         </p>
         <p>
@@ -238,8 +264,8 @@ export default function Methodology({ lastResult }) {
       <Section title="Limitations">
         <ul className="list-disc pl-5">
           {data.notes.map((note) => <li key={note}>{note}</li>)}
-          <li>Historical free cash flow in the history table uses the forecast formula, so it won't match reported
-            operating cash flow − capex.</li>
+          <li>Historical free cash flow in the history table uses the forecast formula (including the actual change in
+            working capital), so it won't match reported operating cash flow − capex exactly.</li>
         </ul>
       </Section>
     </div>

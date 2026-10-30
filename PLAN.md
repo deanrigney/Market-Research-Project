@@ -4,8 +4,8 @@
 
 1. **Model Builder v1** ✓ done
 2. **Stock page** ✓ done: search a ticker, interactive price chart, key stats (52-week high/low, P/E, market cap, ratios). The Model Builder becomes a "Valuation" tab on this page.
-3. **Model Builder v1.1** ← next: the three financial statements, and working capital in the DCF.
-4. News and earnings reports as markers on the price chart.
+3. **Model Builder v1.1** ✓ done: the three financial statements, and working capital in the DCF.
+4. News and earnings reports as markers on the price chart. ← next
 5. Model Builder v2 (see "Later" below).
 6. Analyst ratings and an Earnings Reviewer tab.
 7. More asset types: ETFs, then commodities and bonds.
@@ -92,7 +92,9 @@ I can search for a company, open its page, see its price history and key stats w
   - Fallbacks, each labeled: SG&A = selling + G&A when there's no total (Microsoft); total liabilities = total liabilities and equity − total equity when there's no total line (Coca-Cola, Nike).
   - Checked against the 10-Ks for AAPL, MSFT, KO, SHAK and NKE: every new line matches.
 - [x] **2. Financials tab.** A "Financials" tab on the stock page with the income statement, balance sheet and cash flow statement laid out like a 10-K, 5 years side by side, each number linked to its filing and tag.
-- [ ] **3. Working capital in the DCF.** Free cash flow = EBIT × (1 − tax) + D&A − capex − increase in working capital, with a working-capital-to-revenue default from history (labeled with its source). Update the walkthrough, Methodology page and tests, and re-check the Coca-Cola example by hand.
+- [x] **3. Working capital in the DCF.** Free cash flow = EBIT × (1 − tax) + D&A − capex − increase in working capital, with a working-capital-to-revenue default from history (labeled with its source). Update the walkthrough, Methodology page and tests, and re-check the Coca-Cola example by hand.
+  - Working capital = (current assets − cash − short-term investments) − (current liabilities − short-term debt); short-term investments and short-term debt added to the EDGAR extraction and checked against the 10-Ks.
+  - Coca-Cola re-checked by hand: $52.02 a share (was $50.72 without working capital).
 
 ---
 

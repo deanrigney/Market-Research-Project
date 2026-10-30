@@ -230,3 +230,19 @@ def test_financials_label_follows_a_wider_tag(fake_data, monkeypatch):
     balance = client.get("/api/stock/FAKE/financials").json()["statements"][1]
     payables = next(line for line in balance["lines"] if line["item"] == "payables")
     assert payables["label"] == "Accounts payable & accrued expenses"
+
+
+def test_history_fcf_subtracts_the_change_in_working_capital(fake_data, monkeypatch):
+    # Working capital 0 in 2024 and 50 in 2025 (current assets 150 - cash 100 - current liabilities 0):
+    # 2025 FCF = 200 x (1 - 20% tax) + 50 - 50 - 50 = 110. 2021 has no year before it, so it's None.
+    def with_working_capital(ticker):
+        data = fake_financials(ticker.upper())
+        for year, current_assets in zip(data["years"], [100, 100, 100, 100, 150]):
+            year["items"]["current_assets"] = record(current_assets)
+            year["items"]["current_liabilities"] = record(0)
+        return data
+    monkeypatch.setattr(edgar, "get_financials", with_working_capital)
+    history = post().json()["history"]
+    assert history[0]["free_cash_flow"] is None
+    assert history[-1]["change_in_working_capital"] == 50
+    assert history[-1]["free_cash_flow"] == pytest.approx(110)

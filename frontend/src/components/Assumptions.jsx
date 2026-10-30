@@ -10,6 +10,8 @@ const EXPLAIN = {
   tax_rate: 'The share of operating profit paid as tax.',
   da_pct_revenue: 'Depreciation and amortization: an expense on paper, not cash, so it is added back.',
   capex_pct_revenue: 'Capital expenditure: cash spent on equipment and buildings to keep growing.',
+  working_capital_pct_revenue:
+    'Cash tied up in day-to-day operations. As revenue grows, this share of the increase is held back; negative means suppliers fund the business, so growth frees up cash.',
 }
 
 const EDITABLE = [
@@ -23,6 +25,7 @@ const FIXED = [
   ['tax_rate', 'Tax rate'],
   ['da_pct_revenue', 'D&A (% of revenue)'],
   ['capex_pct_revenue', 'Capex (% of revenue)'],
+  ['working_capital_pct_revenue', 'Working capital (% of revenue)'],
 ]
 
 // drafts: what you've typed, e.g. {discount_rate: "8.5"}. onDraftChange(name, text or null).

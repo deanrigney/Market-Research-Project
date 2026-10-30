@@ -46,21 +46,34 @@ export default function Walkthrough({ result }) {
       <Step number={1} title="Forecast free cash flow for 5 years">
         <p>
           Start from {fiscalYear(result.base_year)} revenue, grow it each year, and work down to the cash the
-          business produces: <strong>operating income × (1 − tax rate) + D&A − capex</strong>.
+          business produces: <strong>operating income × (1 − tax rate) + D&A − capex − increase in working
+          capital</strong>.
         </p>
         <Formula>
           Year 1 revenue: {millions(baseRevenue)} × (1 + {percent(year1.growth, 2)}) = {millions(year1.revenue)}
         </Formula>
         <Formula>
           Year 1 FCF: {millions(year1.operating_income)} × (1 − {percent(assumptions.tax_rate.value)}) +{' '}
-          {millions(year1.depreciation_amortization)} − {millions(year1.capex)} = {millions(year1.free_cash_flow)}
+          {millions(year1.depreciation_amortization)} − {millions(year1.capex)}{' '}
+          {/* A negative increase (cash released) reads better as "+ $345M" than "− −$345M". */}
+          {year1.change_in_working_capital > 0 ? '−' : '+'} {millions(Math.abs(year1.change_in_working_capital))} ={' '}
+          {millions(year1.free_cash_flow)}
         </Formula>
+        <p className="text-xs text-muted">
+          Working capital is the cash tied up in running the business day to day: what customers owe and stock on
+          the shelves, minus what the company owes its suppliers. Here it's{' '}
+          {assumptions.working_capital_pct_revenue.value === null
+            ? 'not reported, so it is left out'
+            : <>{percent(assumptions.working_capital_pct_revenue.value)} of revenue, so it changes by that share of
+              each year's revenue increase{assumptions.working_capital_pct_revenue.value < 0 &&
+                '. It is negative (suppliers fund the business), so growth frees up cash and the subtraction adds to free cash flow'}</>}.
+        </p>
         <div className="overflow-x-auto">
           <table className="w-full text-xs tabular-nums">
             <thead>
               <tr className="text-muted">
                 <th className="py-1 pr-3 text-left font-normal">Year</th>
-                {['Growth', 'Revenue', 'Operating income', 'Tax', 'D&A', 'Capex', 'Free cash flow'].map((h) => (
+                {['Growth', 'Revenue', 'Operating income', 'Tax', 'D&A', 'Capex', 'Working capital', 'Free cash flow'].map((h) => (
                   <th key={h} className="px-2 py-1 text-right font-normal whitespace-nowrap">{h}</th>
                 ))}
               </tr>
@@ -75,6 +88,7 @@ export default function Walkthrough({ result }) {
                   <td className="px-2 py-1 text-right">{millions(-row.taxes)}</td>
                   <td className="px-2 py-1 text-right">{millions(row.depreciation_amortization)}</td>
                   <td className="px-2 py-1 text-right">{millions(-row.capex)}</td>
+                  <td className="px-2 py-1 text-right">{millions(-row.change_in_working_capital)}</td>
                   <td className="px-2 py-1 text-right font-medium text-neutral-100">{millions(row.free_cash_flow)}</td>
                 </tr>
               ))}

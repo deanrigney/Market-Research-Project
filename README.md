@@ -14,7 +14,10 @@ It's being built one piece at a time; the roadmap (news on the chart, more asset
 - **Header:** name, exchange, sector and industry, price and today's change.
 - **Interactive price chart** (TradingView Lightweight Charts): 1M / 3M / 6M / YTD / 1Y / 5Y, green or red by the change over the chosen range, and a crosshair showing each day's close and the change since the range began. Prices are adjusted for stock splits.
 - **Key stats, each with its source:** 52-week range (calculated from daily highs and lows, with dates), market cap, P/E (price ÷ diluted EPS from the latest 10-K, linked to the filing), dividend yield and beta. Missing values show "—" with a plain-English reason, such as "A fund has no earnings of its own, so it has no P/E."
-- **Overview | Valuation tabs** with real addresses (`#/stock/KO`, `#/stock/KO/valuation`), so back, refresh and bookmarks work.
+- **Financials tab:** the income statement, balance sheet and cash flow statement laid out like a 10-K, 5 fiscal years side by side. Every number links to the filing it came from (hover for the XBRL tag), totals are bold, and lines we had to calculate (e.g. Coca-Cola's total liabilities = total liabilities and equity − total equity) carry a numbered footnote.
+- **Overview | Financials | Valuation tabs** with real addresses (`#/stock/KO`, `#/stock/KO/financials`, `#/stock/KO/valuation`), so back, refresh and bookmarks work.
+
+![Financials tab: Coca-Cola's balance sheet](docs/screenshots/financials.png)
 
 ## The Valuation tab (Model Builder)
 
@@ -24,6 +27,7 @@ A 5-year DCF for the company, with four assumptions you can edit and watch the v
 
 - **Real, traceable data.** Five years of annual financials come straight from SEC EDGAR. Every historical number links to the 10-K it came from and shows the XBRL tag used. Missing values show as "—" and are never estimated.
 - **A 5-year DCF with four editable assumptions**: revenue growth, operating margin, discount rate (WACC) and long-term growth. Each one explains itself in a sentence and says where its default came from (e.g. "3-year average operating margin").
+- **Free cash flow includes working capital**: operating income × (1 − tax) + D&A − capex − increase in non-cash working capital, with working capital as a 3-year-average % of revenue.
 - **"How we got this number"**: a five-step walkthrough using the company's own numbers: forecast free cash flow → discount each year → terminal value → subtract debt, add cash → divide by shares.
 - **Cost of debt by rule**: no debt → actual credit rating (optional) → synthetic rating from interest coverage (Damodaran's large- and small-company tables) → flagged fallbacks, with guardrails and a sanity check against interest actually paid.
 - **Honest warnings**: negative values, negative forecast cash flow, results that depend mostly on the terminal value, and banks, insurers and REITs (detected by SIC code), where a standard DCF doesn't fit.
@@ -104,12 +108,15 @@ Offline tests use small hand-made data and fake API replies; live tests against 
 | Cost of equity | 4.99% + 0.32 × 5% | 6.58% |
 | Cost of debt | coverage $13,762M ÷ $1,654M = 8.3× → AA, 4.99% + 0.55%, after tax | 4.55% |
 | WACC | 89.8% × 6.58% + 10.2% × 4.55% | 6.37% |
-| Years 1–5 FCF, discounted | $9,335M … $10,898M | $42,180M |
-| Terminal value, discounted | $10,898M × 1.025 ÷ (6.37% − 2.5%), ÷ 1.0637^5 | $211,819M |
-| Enterprise → equity value | $253,999M − $45,492M debt + $10,270M cash | $218,777M |
-| **Value per share** | $218,777M ÷ 4,313M shares | **$50.72** (vs. $92.82, −45%) |
+| Working capital | (current assets − cash − short-term investments) − (current liabilities − short-term debt), as % of revenue: −8.71%, −24.81%, −5.57% | −13.03% |
+| Years 1–5 FCF, discounted | $9,681M … $11,123M (year 1 includes +$345M released from working capital) | $43,404M |
+| Terminal value, discounted | $11,123M × 1.025 ÷ (6.37% − 2.5%), ÷ 1.0637^5 | $216,175M |
+| Enterprise → equity value | $259,580M − $45,492M debt + $10,270M cash | $224,358M |
+| **Value per share** | $224,358M ÷ 4,313M shares | **$52.02** (vs. $92.82, −44%) |
 
-Every figure matches the app exactly. Note that 83% of the value comes from the terminal value, which the app flags.
+Every figure matches the app exactly. Note that 83% of the value comes from the terminal value, which the app flags. Coca-Cola's working capital is negative (customers pay it before it pays suppliers), so growth frees up cash; the 2024 dip comes from a large accrued payment in "accounts payable and accrued expenses", which the 3-year average only partly smooths.
+
+**Financial statements vs. the 10-Ks.** For AAPL, MSFT, KO, SHAK and NKE, every statement line added for the Financials tab (cost of revenue, gross profit, SG&A, R&D, receivables, inventory, current assets, total assets, payables, current liabilities, total liabilities, equity, buybacks, dividends, short-term investments, short-term debt) matches the latest 10-K's statements. Lines a company doesn't report (Shake Shack's gross profit, Coca-Cola's R&D) are blank, not zero.
 
 **Stock page numbers.** Our 52-week high and low (calculated from Tiingo's daily prices) match Financial Modeling Prep's own 52-week range to the cent for AAPL, KO, NKE, SHAK and NVDA. KO's 1-year chart change was recomputed by hand: $92.82 − $68.35 = +$24.47 (+35.80%), as shown. Nvidia's June 2024 10-for-1 split shows as a smooth line, not a 90% drop.
 
@@ -122,7 +129,7 @@ Every figure matches the app exactly. Note that 83% of the value comes from the 
 - All price data sits behind `prices.py`, so the providers can be swapped for a source licensed for public display before the site goes public.
 - **Damodaran's rating tables** (January 2026) and the 10-year Treasury yield are copied into the config by hand, with dates.
 - Chart prices are adjusted for stock splits but not dividends, so chart changes are price changes, not total return.
-- **v1 simplifications** (also shown in the app): free cash flow leaves out working capital changes; cash excludes marketable securities; debt excludes leases; shares are weighted-average diluted shares.
+- **Simplifications** (also shown in the app): cash excludes marketable securities; debt excludes leases; shares are weighted-average diluted shares; one-off items (assets held for sale, a large accrued payment) can swing working capital.
 - The app can show a photo background on your own machine; the photos aren't included in this repo, so a fresh clone uses the plain background.
 
 ## Project layout

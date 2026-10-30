@@ -34,26 +34,34 @@ def plain_history(years):
     ]
 
 
-def history_table(years, plain, tax_rate):
-    """Each year's values with their sources, plus growth, margin and free cash flow.
+def history_table(years, plain, tax_rate, use_working_capital=True):
+    """Each year's values with their sources, plus growth, margin, working capital and free cash flow.
 
     Free cash flow uses the same formula as the forecast so the two line up:
-    operating income x (1 - tax rate) + D&A - capex.
+    operating income x (1 - tax rate) + D&A - capex - increase in working capital.
+    The first year has no year before it to measure the increase against, so its FCF is None.
     """
     rows = []
     for index, (year, values) in enumerate(zip(years, plain)):
         revenue = values["revenue"]
-        previous = plain[index - 1]["revenue"] if index > 0 else None
+        previous = plain[index - 1] if index > 0 else None
         op = values["operating_income"]
         da = values["depreciation_amortization"]
         capex = values["capex"]
+        wc = dcf.working_capital(values)
+        previous_wc = dcf.working_capital(previous) if previous else None
+        change_in_wc = wc - previous_wc if None not in (wc, previous_wc) else None
+        if not use_working_capital:
+            change_in_wc = 0  # the company reports no working capital, so the forecast leaves it out too
         rows.append({
             "fiscal_year_end": year["fiscal_year_end"],
             "items": year["items"],
-            "revenue_growth": revenue / previous - 1 if revenue and previous else None,
+            "revenue_growth": revenue / previous["revenue"] - 1 if revenue and previous and previous["revenue"] else None,
             "operating_margin": op / revenue if op is not None and revenue else None,
-            "free_cash_flow": op * (1 - tax_rate) + da - capex
-            if None not in (op, da, capex) else None,
+            "working_capital": wc,
+            "change_in_working_capital": change_in_wc,
+            "free_cash_flow": op * (1 - tax_rate) + da - capex - change_in_wc
+            if None not in (op, da, capex, change_in_wc) else None,
         })
     return rows
 
@@ -147,9 +155,11 @@ def build_model(ticker, overrides=None, manual_price=None):
         "company": {key: financials[key] for key in ("ticker", "cik", "name", "sic", "sic_description")},
         "price": price,
         "industry_warning": warning,
-        "history": history_table(financials["years"], plain, result["assumptions"]["tax_rate"]["value"]),
+        "history": history_table(financials["years"], plain, result["assumptions"]["tax_rate"]["value"],
+                                 result["assumptions"]["working_capital_pct_revenue"]["value"] is not None),
         "history_fcf_note": "Free cash flow here uses the forecast formula: operating income x "
-                            "(1 - model tax rate) + D&A - capex.",
+                            "(1 - model tax rate) + D&A - capex - increase in working capital. The first year "
+                            "has no year before it to measure the increase, so it shows \"—\".",
         **result,
         "disclaimer": DISCLAIMER,
     })

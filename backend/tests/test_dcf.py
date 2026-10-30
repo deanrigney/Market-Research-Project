@@ -55,6 +55,31 @@ def test_forecast_one_year():
     assert row["free_cash_flow"] == pytest.approx(154)
 
 
+def test_forecast_subtracts_increase_in_working_capital():
+    # Same year as above, with working capital at 10% of revenue: revenue rises by 100,
+    # so 10 more cash is tied up -> FCF = 154 - 10 = 144
+    row = dcf.forecast(1000, [0.10], 0.20, 0.25, 0.05, 0.06, wc_pct=0.10)[0]
+    assert row["change_in_working_capital"] == pytest.approx(10)
+    assert row["free_cash_flow"] == pytest.approx(144)
+
+
+def test_negative_working_capital_releases_cash_as_the_company_grows():
+    # Working capital at -10% of revenue (suppliers fund the business): growth adds cash -> 154 + 10 = 164
+    row = dcf.forecast(1000, [0.10], 0.20, 0.25, 0.05, 0.06, wc_pct=-0.10)[0]
+    assert row["free_cash_flow"] == pytest.approx(164)
+
+
+def test_working_capital_hand_example():
+    # (500 - 100 cash - 50 investments) - (300 - 40 short-term debt) = 350 - 260 = 90
+    year = {"current_assets": 500, "cash": 100, "short_term_investments": 50,
+            "current_liabilities": 300, "short_term_debt": 40}
+    assert dcf.working_capital(year) == 90
+
+
+def test_working_capital_missing_for_a_bank():
+    assert dcf.working_capital({"current_assets": None, "current_liabilities": None, "cash": 100}) is None
+
+
 # --- Defaults from history -------------------------------------------------
 
 
@@ -185,3 +210,20 @@ def test_etf_is_refused():
 def test_only_four_assumptions_are_editable():
     with pytest.raises(dcf.DCFError, match="can't be edited"):
         dcf.run_dcf(flat_company(), overrides={"tax_rate": 0.1}, config=CONFIG, ratings={})
+
+
+def test_working_capital_default_is_three_year_average():
+    history = [history_year(f"{y}-12-31") for y in (2021, 2022, 2023, 2024, 2025)]
+    for year, (ca, cl) in zip(history[-3:], [(300, 200), (350, 200), (400, 200)]):
+        year.update(current_assets=ca, current_liabilities=cl, cash=100)
+    # Working capital 0, 50, 100 on revenue of 1,000 -> 0%, 5%, 10% -> average 5%
+    wc = dcf.historical_defaults(history, CONFIG)["working_capital_pct_revenue"]
+    assert wc["value"] == pytest.approx(0.05)
+    assert wc["source"] == "3-year average non-cash working capital as % of revenue"
+
+
+def test_missing_working_capital_is_left_out_and_said_so():
+    history = [history_year(f"{y}-12-31") for y in (2023, 2024, 2025)]
+    wc = dcf.historical_defaults(history, CONFIG)["working_capital_pct_revenue"]
+    assert wc["value"] is None
+    assert "left out" in wc["source"]

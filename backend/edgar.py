@@ -112,6 +112,19 @@ LONG_TERM_DEBT_TOTAL_TAGS = ["LongTermDebt", "LongTermDebtAndCapitalLeaseObligat
 SHORT_TERM_DEBT_TOTAL_TAGS = ["ShortTermBorrowings"]  # already includes commercial paper
 SHORT_TERM_DEBT_PART_TAGS = [["CommercialPaper"], ["OtherShortTermBorrowings"]]
 
+# Short-term investments are two groups added together: investments (Microsoft, Coca-Cola, Nike)
+# and marketable securities (Apple, Coca-Cola). Each group takes the first tag the company uses.
+SHORT_TERM_INVESTMENT_PART_TAGS = [
+    [
+        "ShortTermInvestments",
+        "OtherShortTermInvestments",
+        "AvailableForSaleSecuritiesDebtSecuritiesCurrent",
+        "DebtSecuritiesAvailableForSaleExcludingAccruedInterestCurrent",
+    ],
+    # "MarketableSecurities" without "Current" is Coca-Cola's tag for a current-asset line.
+    ["MarketableSecuritiesCurrent", "MarketableSecurities"],
+]
+
 # If a company reports no single D&A total (Microsoft, for example), add these two up.
 DA_PART_TAGS = [["Depreciation"], ["AmortizationOfIntangibleAssets"]]
 
@@ -163,11 +176,13 @@ STATEMENTS = {
     ],
     "Balance sheet": [
         "cash",
+        "short_term_investments",
         "receivables",
         "inventory",
         "current_assets",
         "total_assets",
         "payables",
+        "short_term_debt",
         "current_liabilities",
         "total_debt",
         "total_liabilities",
@@ -385,6 +400,26 @@ def _total_debt(facts, end_date):
     return _sum_of_parts(parts, f"{leases} Debt parts the company did not report count as zero.")
 
 
+def _short_term_debt(facts, end_date):
+    """Debt due within a year: the current part of long-term debt + short-term borrowings."""
+    current = _pick(facts, CURRENT_DEBT_TAGS, False, end_date)
+    short_term = [_pick(facts, SHORT_TERM_DEBT_TOTAL_TAGS, False, end_date)]
+    if short_term[0] is None:
+        short_term = [_pick(facts, tags, False, end_date) for tags in SHORT_TERM_DEBT_PART_TAGS]
+    return _sum_of_parts(
+        [current, *short_term],
+        "Current part of long-term debt + short-term borrowings. Parts the company did not report count as zero.",
+    )
+
+
+def _short_term_investments(facts, end_date):
+    """Short-term investments + marketable securities held as current assets."""
+    return _sum_of_parts(
+        [_pick(facts, tags, False, end_date) for tags in SHORT_TERM_INVESTMENT_PART_TAGS],
+        "Short-term investments + current marketable securities. Parts the company did not report count as zero.",
+    )
+
+
 def _depreciation_amortization(facts, end_date):
     """Total D&A, or depreciation + intangible amortization if there is no total."""
     total = _pick(facts, FLOW_TAGS["depreciation_amortization"], True, end_date)
@@ -479,6 +514,8 @@ def extract_financials(facts):
         items["total_debt"] = _total_debt(facts, end_date)
         items["sga"] = _sga(facts, end_date)
         items["total_liabilities"] = _total_liabilities(facts, end_date)
+        items["short_term_debt"] = _short_term_debt(facts, end_date)
+        items["short_term_investments"] = _short_term_investments(facts, end_date)
         years.append({"fiscal_year_end": end_date, "items": items})
     return years
 
