@@ -4,6 +4,7 @@ import { fetchStock } from '../api'
 import { percent, perShare } from '../format'
 import { Card, Reveal } from './Card'
 import FinancialsTab from './FinancialsTab'
+import NewsCard from './NewsCard'
 import PriceChart from './PriceChart'
 import StatsGrid from './StatsGrid'
 import ValuationTab from './ValuationTab'
@@ -137,7 +138,7 @@ function StockHeader({ ticker, stock, loading }) {
   )
 }
 
-// The Overview tab: price chart, then the key stats.
+// The Overview tab: price chart, key stats, then the latest news.
 function Overview({ stock, error }) {
   if (error) {
     return (
@@ -167,6 +168,7 @@ function Overview({ stock, error }) {
         Price: {stock.price.source}
         {stock.price.fetched_at && `, fetched ${new Date(stock.price.fetched_at).toLocaleString()}`}.
       </p>
+      <NewsCard ticker={stock.ticker} companyName={stock.name} />
     </div>
   )
 }

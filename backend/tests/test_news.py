@@ -33,6 +33,7 @@ def fake_finnhub(monkeypatch, tmp_path):
     monkeypatch.setattr(news, "CACHE_DIR", tmp_path)  # don't touch the real cache
     monkeypatch.setattr(news, "SECONDS_BETWEEN_REQUESTS", 0)
     monkeypatch.setattr(news, "_today", lambda: date(2026, 10, 30))
+    monkeypatch.setattr(news, "_company_name", lambda ticker: "coca cola")
     monkeypatch.setenv("FINNHUB_API_KEY", "test-key")
     state = {"calls": [], "status": 200, "reply": lambda start, end: []}
 
@@ -52,16 +53,20 @@ def test_keeps_only_headline_source_date_and_link(fake_finnhub):
     assert result["ticker"] == "KO"
     assert result["articles"] == [{
         "id": 1, "headline": "Headline 1", "source": "Reuters", "url": "https://example.com/1",
-        "date": "2026-10-27", "published_at": "2026-10-27T10:00-04:00",
+        "date": "2026-10-27", "published_at": "2026-10-27T10:00-04:00", "about_company": False,
     }]
 
 
-def test_asks_for_one_year_in_monthly_windows(fake_finnhub):
+def test_asks_for_the_last_30_days_in_monthly_windows(fake_finnhub):
     news.get_company_news("KO")
-    calls = fake_finnhub["calls"]
-    assert calls[0] == ("2025-10-01", "2025-10-31")
-    assert calls[-1] == ("2026-10-01", "2026-10-30")  # the current month stops at today
-    assert len(calls) == 13
+    # Sep 30 to Oct 30: two calendar months, and the current one stops at today.
+    assert fake_finnhub["calls"] == [("2026-09-01", "2026-09-30"), ("2026-10-01", "2026-10-30")]
+
+
+def test_can_go_back_a_year(fake_finnhub):
+    news.get_company_news("KO", days=365)
+    assert fake_finnhub["calls"][0] == ("2025-10-01", "2025-10-31")
+    assert len(fake_finnhub["calls"]) == 13
 
 
 def test_a_full_reply_is_split_in_half_so_nothing_is_cut_off(fake_finnhub):
@@ -79,16 +84,48 @@ def test_a_full_reply_is_split_in_half_so_nothing_is_cut_off(fake_finnhub):
     assert len(result["articles"]) == 241
 
 
-def test_newest_first_and_older_than_a_year_left_out(fake_finnhub):
+def test_newest_first_and_older_than_30_days_left_out(fake_finnhub):
     def reply(start, end):
-        if start == "2025-10-01":
-            return [article(1, "2025-10-15")]  # more than a year before Oct 30, 2026
+        if start == "2026-09-01":
+            return [article(1, "2026-09-15")]  # more than 30 days before Oct 30
         if start == "2026-10-01":
             return [article(2, "2026-10-02"), article(3, "2026-10-28")]
         return []
     fake_finnhub["reply"] = reply
     dates = [a["date"] for a in news.get_company_news("KO")["articles"]]
     assert dates == ["2026-10-28", "2026-10-02"]
+
+
+def test_short_name_drops_endings_like_inc_and_corp():
+    assert news.short_name("COCA COLA CO") == "coca cola"
+    assert news.short_name("NIKE, Inc.") == "nike"
+    assert news.short_name("MICROSOFT CORP") == "microsoft"
+    assert news.short_name("JPMORGAN CHASE & CO") == "jpmorgan chase"
+    assert news.short_name("The Walt Disney Company") == "walt disney"
+
+
+@pytest.mark.parametrize("headline, expected", [
+    ("Coca-Cola's Q3 earnings call: our top 5 analyst questions", True),
+    ("Kraft Heinz vs. Coca-Cola: Revenue Trends", True),
+    ("Is Coca Cola stock still worth owning?", True),
+    ("Buffett adds to stake in The Coca-Cola Co (NYSE:KO)", True),
+    ("Why $KO is up today", True),
+    ("3 mega-cap stocks to keep an eye on", False),
+    ("Fighters trade KO punches in title bout", False),  # "KO" not written as a ticker
+    ("Cocaine seizure at port", False),  # "coca" alone isn't the name
+])
+def test_is_about_company(headline, expected):
+    assert news.is_about_company(headline, "coca cola", "KO") is expected
+
+
+def test_articles_naming_the_company_are_marked(fake_finnhub):
+    fake_finnhub["reply"] = lambda start, end: [
+        article(1, "2026-10-27", headline="Coca-Cola beats estimates"),
+        article(2, "2026-10-28", headline="3 dividend stocks to buy"),
+    ] if start == "2026-10-01" else []
+    result = news.get_company_news("KO")
+    assert {a["id"]: a["about_company"] for a in result["articles"]} == {1: True, 2: False}
+    assert result["company_name"] == "coca cola"
 
 
 def test_duplicates_are_removed():
@@ -139,5 +176,7 @@ def test_news_route_returns_articles(fake_finnhub):
 @pytest.mark.skipif(not os.getenv("FINNHUB_API_KEY"), reason="FINNHUB_API_KEY not set")
 def test_live_coca_cola_news():
     result = news.get_company_news("KO")
-    assert len(result["articles"]) > 500
-    assert all(set(a) == {"id", "headline", "source", "url", "date", "published_at"} for a in result["articles"])
+    assert len(result["articles"]) > 50
+    assert all(set(a) == {"id", "headline", "source", "url", "date", "published_at", "about_company"}
+               for a in result["articles"])
+    assert any(a["about_company"] for a in result["articles"])

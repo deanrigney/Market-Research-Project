@@ -4,6 +4,10 @@ Finnhub's free plan: about 1 year of history, at most 250 articles per request,
 60 requests a minute, personal use only. We keep only each article's headline,
 source, date and link (never its text), so the page links out to the publisher.
 
+Finnhub tags an article with every company it mentions, so many are only loosely
+related ("3 mega-cap stocks to watch"). Each article gets about_company = True when
+its headline names the company or its ticker.
+
 All news goes through get_company_news(), so switching to another provider later
 only changes this file.
 
@@ -12,6 +16,7 @@ Try it from the backend folder:  python news.py KO
 
 import json
 import os
+import re
 import sys
 import time
 from datetime import date, datetime, timedelta, timezone
@@ -21,16 +26,21 @@ from zoneinfo import ZoneInfo
 import httpx
 from dotenv import load_dotenv
 
+import edgar
+
 BACKEND_DIR = Path(__file__).resolve().parent
 load_dotenv(BACKEND_DIR.parent / ".env")
 
 CACHE_DIR = BACKEND_DIR / "cache"
 PAST_MONTH_MAX_AGE_SECONDS = 7 * 24 * 60 * 60  # finished months barely change; re-check weekly
-NEWS_DAYS = 365  # how far back the free plan goes
+NEWS_DAYS = 30  # the "Latest news" section shows the last 30 days (the free plan goes back about a year)
 MAX_PER_REQUEST = 250  # Finnhub never returns more than this in one reply
 SECONDS_BETWEEN_REQUESTS = 0.25  # well inside the free plan's limits
 MARKET_TIME_ZONE = ZoneInfo("America/New_York")  # an article's date is the US market's date
-NEWS_SOURCE = "Finnhub company news (free plan: about 1 year back, personal use only)"
+NEWS_SOURCE = "Finnhub company news (free plan, personal use only)"
+# Endings dropped from the SEC's company name to get the name headlines use: "COCA COLA CO" -> "coca cola".
+NAME_ENDINGS = {"inc", "incorporated", "corp", "corporation", "co", "company", "companies", "holdings",
+                "holding", "group", "plc", "ltd", "limited", "llc", "lp", "sa", "nv", "ag", "se", "de", "new", "the"}
 
 
 class NewsError(Exception):
@@ -121,6 +131,28 @@ def _month_articles(ticker, first_day, today):
     return articles
 
 
+def _words(text):
+    """Lowercase words with punctuation as spaces, so "Coca-Cola's" -> " coca cola s "."""
+    return " " + " ".join(re.sub(r"[^a-z0-9]+", " ", text.lower()).split()) + " "
+
+
+def short_name(sec_name):
+    """The name headlines use: "COCA COLA CO" -> "coca cola", "NIKE, Inc." -> "nike"."""
+    words = _words(sec_name).split()
+    while len(words) > 1 and words[-1] in NAME_ENDINGS:
+        words.pop()
+    if len(words) > 1 and words[0] == "the":
+        words.pop(0)
+    return " ".join(words)
+
+
+def is_about_company(headline, name, ticker):
+    """True if the headline names the company ("Coca-Cola's Q3...") or its ticker written as a ticker ("(KO)", "$KO", "NYSE:KO")."""
+    if f" {name} " in _words(headline):
+        return True
+    return re.search(rf"[($:]\s*{re.escape(ticker)}\b", headline) is not None
+
+
 def remove_duplicates(articles):
     """Drop repeats: the same article id or link, or the same headline on the same day (one story, many feeds)."""
     seen, unique = set(), []
@@ -134,11 +166,22 @@ def remove_duplicates(articles):
     return unique
 
 
-def get_company_news(ticker):
-    """About the last year of headlines for a ticker, newest first."""
+def _company_name(ticker):
+    """The company's short name from the SEC's ticker list (cached, no extra API calls), or None."""
+    try:
+        match = edgar.search_companies(ticker, limit=1)
+    except edgar.EdgarError:
+        return None
+    if match and match[0]["ticker"] == ticker.replace(".", "-"):
+        return short_name(match[0]["name"])
+    return None
+
+
+def get_company_news(ticker, days=NEWS_DAYS):
+    """Headlines from the last `days` days, newest first, each marked about_company or not."""
     ticker = ticker.strip().upper()
     today = _today()
-    since = today - timedelta(days=NEWS_DAYS)
+    since = today - timedelta(days=days)
 
     articles = []
     month = since.replace(day=1)
@@ -149,8 +192,13 @@ def get_company_news(ticker):
     articles = [a for a in articles if a["date"] >= since.isoformat()]
     articles.sort(key=lambda a: a["published_at"], reverse=True)
     articles = remove_duplicates(articles)
+    name = _company_name(ticker)
+    for article in articles:
+        article["about_company"] = is_about_company(article["headline"], name or ticker.lower(), ticker)
     return {
         "ticker": ticker,
+        "company_name": name,
+        "days": days,
         "since": since.isoformat(),
         "first_date": articles[-1]["date"] if articles else None,
         "articles": articles,
@@ -165,6 +213,8 @@ if __name__ == "__main__":
         news = get_company_news(sys.argv[1])
     except NewsError as error:
         sys.exit(f"Error: {error}")
-    print(f"{len(news['articles'])} headlines since {news['since']} (oldest found: {news['first_date']})")
+    about = [a for a in news["articles"] if a["about_company"]]
+    print(f"{len(news['articles'])} headlines since {news['since']}; {len(about)} name '{news['company_name']}' or {news['ticker']}")
     for article in news["articles"][:10]:
-        print(f"{article['date']}  {article['source']:<14}  {article['headline'][:90]}")
+        mark = "*" if article["about_company"] else " "
+        print(f"{mark} {article['date']}  {article['source']:<14}  {article['headline'][:90]}")

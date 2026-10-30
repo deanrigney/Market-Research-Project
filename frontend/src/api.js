@@ -65,3 +65,8 @@ export function fetchFinancials(ticker, signal) {
 export function fetchEvents(ticker, signal) {
   return request(`/api/stock/${encodeURIComponent(ticker)}/events`, { signal })
 }
+
+// Headlines from the last 30 days, newest first.
+export function fetchNews(ticker, signal) {
+  return request(`/api/stock/${encodeURIComponent(ticker)}/news`, { signal })
+}
