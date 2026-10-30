@@ -81,7 +81,8 @@ INSTANT_TAGS = {
 # Total debt has no single standard tag, so we add up its parts.
 LONG_TERM_DEBT_TAGS = ["LongTermDebtNoncurrent", "LongTermDebtAndCapitalLeaseObligations"]
 CURRENT_DEBT_TAGS = ["LongTermDebtCurrent", "LongTermDebtAndCapitalLeaseObligationsCurrent"]
-LONG_TERM_DEBT_TOTAL_TAGS = ["LongTermDebt"]  # already includes the current part
+# One total that already includes the current part. GM reports only the second one.
+LONG_TERM_DEBT_TOTAL_TAGS = ["LongTermDebt", "LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities"]
 SHORT_TERM_DEBT_TOTAL_TAGS = ["ShortTermBorrowings"]  # already includes commercial paper
 SHORT_TERM_DEBT_PART_TAGS = [["CommercialPaper"], ["OtherShortTermBorrowings"]]
 
@@ -317,10 +318,13 @@ def _total_debt(facts, end_date):
     if short_term[0] is None:
         short_term = [_pick(facts, tags, False, end_date) for tags in SHORT_TERM_DEBT_PART_TAGS]
 
-    return _sum_of_parts(
-        [long_term, current, *short_term],
-        "Lease liabilities are not included. Debt parts the company did not report count as zero.",
-    )
+    parts = [long_term, current, *short_term]
+    # Some tags bundle finance ("capital") leases in with debt, so the note must say so.
+    if any(part and "CapitalLease" in part["tag"] for part in parts):
+        leases = "Includes finance leases, which the company reports together with its debt. Operating leases are not included."
+    else:
+        leases = "Lease liabilities are not included."
+    return _sum_of_parts(parts, f"{leases} Debt parts the company did not report count as zero.")
 
 
 def _depreciation_amortization(facts, end_date):

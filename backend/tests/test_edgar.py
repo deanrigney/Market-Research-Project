@@ -110,6 +110,18 @@ def test_total_debt_adds_both_short_term_parts():
     assert edgar.extract_financials(facts)[0]["items"]["total_debt"]["value"] == 525
 
 
+def test_total_debt_from_total_including_leases_and_current_part():
+    # GM reports one total that already includes the current part and finance leases.
+    facts = make_facts({
+        "Revenues": [fact(1000, "2024-12-31", start="2024-01-01")],
+        "LongTermDebtAndCapitalLeaseObligationsIncludingCurrentMaturities": [fact(1300, "2024-12-31")],
+        "LongTermDebtCurrent": [fact(50, "2024-12-31")],
+    })
+    debt = edgar.extract_financials(facts)[0]["items"]["total_debt"]
+    assert debt["value"] == 1300  # the current part is not added again
+    assert "Includes finance leases" in debt["note"]
+
+
 def test_da_falls_back_to_depreciation_plus_amortization():
     # Microsoft reports no D&A total, only the two parts.
     facts = make_facts({
