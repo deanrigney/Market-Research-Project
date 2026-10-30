@@ -7,16 +7,12 @@ export class ApiError extends Error {
   }
 }
 
-// Run the model. `signal` lets the caller cancel the request (see App.jsx).
-export async function fetchModel({ ticker, overrides, price }, signal) {
+// Every request goes through here, so every page gets the same clear error messages.
+// `signal` lets the caller cancel the request (see ValuationTab.jsx).
+async function request(url, options = {}) {
   let response
   try {
-    response = await fetch('/api/model', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ticker, overrides, price }),
-      signal,
-    })
+    response = await fetch(url, options)
   } catch (error) {
     if (error.name === 'AbortError') throw error // cancelled on purpose; not a real error
     throw new ApiError('network', 'Could not reach the backend. Is it running on port 8000?')
@@ -33,4 +29,19 @@ export async function fetchModel({ ticker, overrides, price }, signal) {
     throw new ApiError('bad_request', `${first.loc.at(-1)}: ${first.msg}`)
   }
   throw new ApiError('unknown', `The backend replied with HTTP ${response.status}.`)
+}
+
+// Run the model.
+export function fetchModel({ ticker, overrides, price }, signal) {
+  return request('/api/model', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ ticker, overrides, price }),
+    signal,
+  })
+}
+
+// Name, price and key stats for the stock page.
+export function fetchStock(ticker, signal) {
+  return request(`/api/stock/${encodeURIComponent(ticker)}`, { signal })
 }

@@ -49,3 +49,9 @@ export const DEBT_METHODS = {
 export function fiscalYear(endDate) {
   return `FY${endDate.slice(0, 4)}`
 }
+
+// Link to the filing's folder on EDGAR, e.g. .../data/320193/000032019325000079/
+export function filingUrl(cik, record) {
+  const source = record.components ? record.components[0] : record
+  return `https://www.sec.gov/Archives/edgar/data/${Number(cik)}/${source.accn.replaceAll('-', '')}/`
+}

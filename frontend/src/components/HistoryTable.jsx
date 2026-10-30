@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { fiscalYear, millions, percent } from '../format'
+import { filingUrl, fiscalYear, millions, percent } from '../format'
 import { Card, SwipeHint } from './Card'
 
 // Green/red only for up/down: used on the growth row.
@@ -29,12 +29,6 @@ const SOURCE_ITEMS = [
   ['total_debt', 'Total debt'],
   ['diluted_shares', 'Diluted shares'],
 ]
-
-// Link to the filing's folder on EDGAR, e.g. .../data/320193/000032019325000079/
-function filingUrl(cik, record) {
-  const source = record.components ? record.components[0] : record
-  return `https://www.sec.gov/Archives/edgar/data/${Number(cik)}/${source.accn.replaceAll('-', '')}/`
-}
 
 export default function HistoryTable({ history, cik, fcfNote }) {
   const [showSources, setShowSources] = useState(false)
