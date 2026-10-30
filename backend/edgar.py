@@ -10,7 +10,7 @@ import json
 import os
 import sys
 import time
-from datetime import date
+from datetime import date, timedelta
 from pathlib import Path
 
 import httpx
@@ -210,12 +210,12 @@ class EdgarError(Exception):
 _last_request_time = 0.0
 
 
-def fetch_json(url, cache_name):
-    """Download JSON from the SEC, or reuse a recent copy saved on disk."""
+def fetch_json(url, cache_name, max_age=CACHE_MAX_AGE_SECONDS):
+    """Download JSON from the SEC, or reuse a copy saved on disk if it's younger than max_age seconds."""
     global _last_request_time
 
     cache_file = CACHE_DIR / f"{cache_name}.json"
-    if cache_file.exists() and time.time() - cache_file.stat().st_mtime < CACHE_MAX_AGE_SECONDS:
+    if cache_file.exists() and time.time() - cache_file.stat().st_mtime < max_age:
         return json.loads(cache_file.read_text())
 
     user_agent = os.getenv("SEC_USER_AGENT", "").strip()
@@ -306,6 +306,85 @@ def get_company_info(cik):
 def get_company_facts(cik):
     """Every XBRL-tagged number the company has filed with the SEC."""
     return fetch_json(f"https://data.sec.gov/api/xbrl/companyfacts/CIK{cik}.json", f"companyfacts_{cik}")
+
+
+# ---------------------------------------------------------------------------
+# Filing dates: earnings releases and quarterly/annual reports (for the price chart)
+# ---------------------------------------------------------------------------
+
+ONE_DAY_SECONDS = 24 * 60 * 60
+REPORT_TYPES = {"10-Q": "quarterly_report", "10-K": "annual_report"}
+
+
+def _filing_rows(columns):
+    """EDGAR lists filings as columns ({"form": [...], "filingDate": [...], ...}); turn them into one dict per filing."""
+    return [dict(zip(columns, values)) for values in zip(*columns.values())]
+
+
+def get_filings(cik, since):
+    """Every filing the company made on or after `since` (an ISO date), newest first.
+
+    The main file holds the latest ~1,000 filings. Companies that file a lot have older
+    filings in extra files, which we download only if we need to go back further.
+    Re-checked daily, so a new earnings release shows up the next day at the latest.
+    """
+    data = fetch_json(f"https://data.sec.gov/submissions/CIK{cik}.json", f"submissions_{cik}", max_age=ONE_DAY_SECONDS)
+    rows = _filing_rows(data["filings"]["recent"])
+    for extra in data["filings"].get("files", []):  # listed newest first
+        if (rows and rows[-1]["filingDate"] <= since) or extra["filingTo"] < since:
+            break
+        name = extra["name"].removesuffix(".json")
+        rows += _filing_rows(fetch_json(f"https://data.sec.gov/submissions/{extra['name']}", name))
+    return [row for row in rows if row["filingDate"] >= since]
+
+
+def _document_url(cik, row, index_page=False):
+    folder = f"https://www.sec.gov/Archives/edgar/data/{int(cik)}/{row['accessionNumber'].replace('-', '')}/"
+    return folder if index_page else folder + row["primaryDocument"]
+
+
+def filing_events(rows, cik):
+    """Earnings releases, 10-Qs and 10-Ks as dated events, oldest first.
+
+    - Earnings release: an 8-K that lists Item 2.02 ("Results of Operations and Financial
+      Condition"), which is the item companies use to announce quarterly results. Its date is
+      the 8-K's "date of report", the day the results came out.
+    - 10-Q / 10-K: dated the day it was filed.
+    An earnings release doesn't say which quarter it covers, so we pair it with the next 10-Q
+    or 10-K filed within 60 days and take that report's period end. If that report isn't filed
+    yet, period_end is None (we don't guess).
+    """
+    reports = sorted((r for r in rows if r["form"] in REPORT_TYPES), key=lambda r: r["filingDate"])
+    events = []
+    for row in rows:
+        if row["form"] == "8-K" and "2.02" in row.get("items", "").split(","):
+            day = row["reportDate"] or row["filingDate"]
+            last_day = (date.fromisoformat(day) + timedelta(days=60)).isoformat()
+            # The report for the quarter the release covers: filed on or after the release,
+            # within 60 days, for a period that ended before the release.
+            report = next((r for r in reports
+                           if day <= r["filingDate"] <= last_day and r["reportDate"] < day), None)
+            events.append({
+                "date": day,
+                "type": "earnings",
+                "form": "8-K",
+                "filed": row["filingDate"],
+                "period_end": report["reportDate"] if report else None,
+                "period_form": report["form"] if report else None,
+                # The 8-K's folder: the press release is the attached exhibit (usually 99.1).
+                "url": _document_url(cik, row, index_page=True),
+            })
+        elif row["form"] in REPORT_TYPES:
+            events.append({
+                "date": row["filingDate"],
+                "type": REPORT_TYPES[row["form"]],
+                "form": row["form"],
+                "filed": row["filingDate"],
+                "period_end": row["reportDate"] or None,
+                "period_form": row["form"],
+                "url": _document_url(cik, row),
+            })
+    return sorted(events, key=lambda e: (e["date"], e["type"]))
 
 
 # ---------------------------------------------------------------------------

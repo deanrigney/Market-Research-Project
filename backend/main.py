@@ -83,6 +83,15 @@ def financial_statements(ticker: str):
         return error_response(error.code, error.message)
 
 
+@app.get("/api/stock/{ticker}/events")
+def filing_events(ticker: str):
+    """Earnings releases (8-K Item 2.02), 10-Qs and 10-Ks from the last 5 years, oldest first, each linked to EDGAR."""
+    try:
+        return stock.get_events(ticker)
+    except stock.StockError as error:
+        return error_response(error.code, error.message)
+
+
 @app.get("/api/stock/{ticker}/history")
 def price_history(ticker: str):
     """About 5 years of daily prices (open, high, low, close, volume), oldest first."""

@@ -332,3 +332,70 @@ def test_unknown_ticker_gives_clear_error(monkeypatch):
     monkeypatch.setattr(edgar, "fetch_json", lambda url, name: {"0": {"cik_str": 1, "ticker": "AAPL"}})
     with pytest.raises(edgar.EdgarError, match="not found"):
         edgar.get_cik("NOTREAL")
+
+
+# --- Filing events (earnings releases, 10-Qs, 10-Ks) ----------------------
+
+
+def filing(form, filed, report="", items="", accn="0000000000-26-000001", doc="doc.htm"):
+    return {"form": form, "filingDate": filed, "reportDate": report, "items": items,
+            "accessionNumber": accn, "primaryDocument": doc}
+
+
+def test_filing_rows_turns_columns_into_one_dict_per_filing():
+    columns = {"form": ["8-K", "10-Q"], "filingDate": ["2026-07-28", "2026-07-29"]}
+    assert edgar._filing_rows(columns) == [
+        {"form": "8-K", "filingDate": "2026-07-28"},
+        {"form": "10-Q", "filingDate": "2026-07-29"},
+    ]
+
+
+def test_only_item_202_8ks_count_as_earnings():
+    rows = [
+        filing("8-K", "2026-07-28", "2026-07-28", items="2.02,9.01"),
+        filing("8-K", "2026-06-25", "2026-06-18", items="5.02,9.01"),  # an executive change: not earnings
+        filing("8-K", "2026-05-01", "2026-05-01", items="7.01,12.02"),  # "12.02" must not match "2.02"
+        filing("S-8", "2026-05-02"),
+    ]
+    events = edgar.filing_events(rows, "0000021344")
+    assert [(e["type"], e["date"]) for e in events] == [("earnings", "2026-07-28")]
+
+
+def test_earnings_is_paired_with_the_report_for_its_quarter():
+    rows = [
+        filing("8-K", "2026-07-28", "2026-07-28", items="2.02,9.01", accn="0000021344-26-000002"),
+        filing("10-Q", "2026-07-29", "2026-07-03", doc="ko-20260703.htm", accn="0000021344-26-000003"),
+        filing("10-Q", "2026-04-30", "2026-04-03"),  # the quarter before: not this release's report
+    ]
+    events = edgar.filing_events(rows, "0000021344")
+    earnings = next(e for e in events if e["type"] == "earnings")
+    assert earnings["period_end"] == "2026-07-03"
+    assert earnings["period_form"] == "10-Q"
+    assert earnings["url"] == "https://www.sec.gov/Archives/edgar/data/21344/000002134426000002/"
+    report = next(e for e in events if e["date"] == "2026-07-29")
+    assert report["type"] == "quarterly_report"
+    assert report["url"] == "https://www.sec.gov/Archives/edgar/data/21344/000002134426000003/ko-20260703.htm"
+
+
+def test_earnings_period_is_none_until_the_report_is_filed():
+    rows = [filing("8-K", "2026-10-27", "2026-10-27", items="2.02")]
+    assert edgar.filing_events(rows, "0000021344")[0]["period_end"] is None
+
+
+def test_events_are_sorted_oldest_first():
+    rows = [filing("10-K", "2026-02-20", "2025-12-31"), filing("10-Q", "2025-10-23", "2025-09-26")]
+    assert [e["date"] for e in edgar.filing_events(rows, "1")] == ["2025-10-23", "2026-02-20"]
+
+
+@needs_sec
+def test_live_coca_cola_earnings_dates():
+    # Coca-Cola's four most recent results announcements.
+    cik = edgar.get_cik("KO")
+    events = edgar.filing_events(edgar.get_filings(cik, "2021-10-01"), cik)
+    earnings = {e["date"]: e for e in events if e["type"] == "earnings"}
+    for day in ("2026-02-10", "2026-04-28", "2026-07-28", "2026-10-27"):
+        assert day in earnings
+    assert earnings["2026-02-10"]["period_end"] == "2025-12-31"
+    assert earnings["2026-02-10"]["period_form"] == "10-K"
+    # About 4 a year over 5 years.
+    assert 18 <= len(earnings) <= 22

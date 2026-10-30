@@ -247,3 +247,27 @@ def get_statements(ticker):
         "industry_warning": warning,
         "source": "SEC EDGAR, annual 10-K filings (XBRL company facts)",
     }
+
+
+def get_events(ticker):
+    """Earnings releases, 10-Qs and 10-Ks from the last 5 years, for the price chart's markers."""
+    ticker = ticker.strip().upper()
+    try:
+        cik = edgar.get_cik(ticker)
+    except edgar.EdgarError as error:
+        code = "unknown_ticker" if "not found" in str(error) else "edgar_error"
+        raise StockError(code, str(error)) from error
+
+    # A little over 5 years, so the 5Y chart's first days are covered too.
+    since = (date.today() - timedelta(days=5 * 366 + 7)).isoformat()
+    try:
+        events = edgar.filing_events(edgar.get_filings(cik, since), cik)
+    except edgar.EdgarError as error:
+        raise StockError("edgar_error", str(error)) from error
+    return {
+        "ticker": ticker,
+        "cik": cik,
+        "since": since,
+        "events": events,
+        "source": "SEC EDGAR filing index (earnings releases are 8-Ks with Item 2.02)",
+    }

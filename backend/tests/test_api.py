@@ -246,3 +246,25 @@ def test_history_fcf_subtracts_the_change_in_working_capital(fake_data, monkeypa
     assert history[0]["free_cash_flow"] is None
     assert history[-1]["change_in_working_capital"] == 50
     assert history[-1]["free_cash_flow"] == pytest.approx(110)
+
+
+def test_events_route_returns_dated_events(monkeypatch):
+    monkeypatch.setattr(edgar, "get_cik", lambda ticker: "0000000001")
+    monkeypatch.setattr(edgar, "get_filings", lambda cik, since: [
+        {"form": "8-K", "filingDate": "2026-07-28", "reportDate": "2026-07-28", "items": "2.02",
+         "accessionNumber": "0000000001-26-000001", "primaryDocument": "a.htm"},
+    ])
+    body = client.get("/api/stock/fake/events").json()
+    assert body["ticker"] == "FAKE"
+    assert body["events"][0]["type"] == "earnings"
+    assert body["events"][0]["date"] == "2026-07-28"
+    assert body["source"]
+
+
+def test_events_route_unknown_ticker_is_404(monkeypatch):
+    def unknown(ticker):
+        raise edgar.EdgarError("Ticker 'ZZZZ' was not found in the SEC's list of companies.")
+    monkeypatch.setattr(edgar, "get_cik", unknown)
+    response = client.get("/api/stock/ZZZZ/events")
+    assert response.status_code == 404
+    assert response.json()["error"]["code"] == "unknown_ticker"

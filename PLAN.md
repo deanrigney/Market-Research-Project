@@ -5,7 +5,7 @@
 1. **Model Builder v1** ✓ done
 2. **Stock page** ✓ done: search a ticker, interactive price chart, key stats (52-week high/low, P/E, market cap, ratios). The Model Builder becomes a "Valuation" tab on this page.
 3. **Model Builder v1.1** ✓ done: the three financial statements, and working capital in the DCF.
-4. News and earnings reports as markers on the price chart. ← next
+4. News and earnings reports as markers on the price chart. ← in progress
 5. Model Builder v2 (see "Later" below).
 6. Analyst ratings and an Earnings Reviewer tab.
 7. More asset types: ETFs, then commodities and bonds.
@@ -95,6 +95,26 @@ I can search for a company, open its page, see its price history and key stats w
 - [x] **3. Working capital in the DCF.** Free cash flow = EBIT × (1 − tax) + D&A − capex − increase in working capital, with a working-capital-to-revenue default from history (labeled with its source). Update the walkthrough, Methodology page and tests, and re-check the Coca-Cola example by hand.
   - Working capital = (current assets − cash − short-term investments) − (current liabilities − short-term debt); short-term investments and short-term debt added to the EDGAR extraction and checked against the 10-Ks.
   - Coca-Cola re-checked by hand: $52.02 a share (was $50.72 without working capital).
+
+---
+
+## Milestone 4: News and earnings on the price chart
+
+**Goal:** see on the chart when a company reported earnings, and read the news behind a price move.
+
+### Decisions
+
+- **Earnings dates: SEC EDGAR** filing index. An earnings release is an 8-K that lists Item 2.02 ("Results of Operations"); 10-Qs and 10-Ks are dated by filing day. Free and fine to show publicly.
+- **News: Finnhub free plan** (key in `FINNHUB_API_KEY`). About 1 year of history, at most 250 articles per call, 60 calls a minute, **personal use only**. Show headline, source, date and link only, never article text.
+- **Earnings as markers on the chart, news in a linked list below it** (big companies get 150+ articles a month, too many to mark one by one).
+
+### Steps
+
+- [x] **1. Earnings markers on the chart.** `GET /api/stock/{ticker}/events`: earnings releases (8-K Item 2.02), 10-Qs and 10-Ks from the last 5 years, each paired with its quarter and linked to EDGAR. Blue "E" markers and silver report dots on the chart; hovering a day says what was filed, clicking a marker opens the filing.
+  - Checked against Coca-Cola: the Oct 27, 2026 release is the same filing as its Q3 2026 announcement. JPM (lots of filings) and SPY (a fund, no events) work too.
+- [ ] **2. News from Finnhub.** `news.py`: one call per month for the last year, cached (past months for a week, the current month until the next day), duplicates removed. `GET /api/stock/{ticker}/news`. If the key is missing or Finnhub is down, the page still works and says so.
+- [ ] **3. Headlines panel.** Under the chart, newest first, grouped by day, for the chosen range. Hovering a day on the chart filters it to that day. Notes that news only goes back 1 year.
+- [ ] **4. Polish and check.** Phone layout, no-key state, README, Methodology data sources and CLAUDE.md updated with Finnhub.
 
 ---
 

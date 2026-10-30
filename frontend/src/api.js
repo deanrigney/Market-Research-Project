@@ -60,3 +60,8 @@ export function fetchHistory(ticker, signal) {
 export function fetchFinancials(ticker, signal) {
   return request(`/api/stock/${encodeURIComponent(ticker)}/financials`, { signal })
 }
+
+// Earnings releases, 10-Qs and 10-Ks from the last 5 years, for the chart's markers.
+export function fetchEvents(ticker, signal) {
+  return request(`/api/stock/${encodeURIComponent(ticker)}/events`, { signal })
+}
