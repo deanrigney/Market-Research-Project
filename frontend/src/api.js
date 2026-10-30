@@ -28,6 +28,11 @@ async function request(url, options = {}) {
     const first = body.detail[0]
     throw new ApiError('bad_request', `${first.loc.at(-1)}: ${first.msg}`)
   }
+  // A plain-text 502 or 504 comes from the Vite proxy itself: the backend didn't answer.
+  // (Our backend's own errors always come as JSON, handled above.)
+  if (body === null && (response.status === 502 || response.status === 504)) {
+    throw new ApiError('network', 'Could not reach the backend. Is it running on port 8000?')
+  }
   throw new ApiError('unknown', `The backend replied with HTTP ${response.status}.`)
 }
 

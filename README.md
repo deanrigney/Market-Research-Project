@@ -1,14 +1,26 @@
-# Market Research: Model Builder
+# Market Research
 
-A discounted cash flow (DCF) valuation tool that builds a 5-year model for any US-listed company from its **SEC 10-K filings**, and shows exactly how every number was built. Type a ticker, edit four assumptions, and watch the value per share update.
+A stock research site built from public filings. Search any US-listed company to get its own page: an interactive price chart, key stats with their sources, and a **DCF valuation built from the company's SEC 10-K filings** that shows exactly how every number was built.
 
-It's the first piece of a larger market research site (stock pages with price charts, news and analysis tools are on the roadmap in [`PLAN.md`](PLAN.md)).
+It's being built one piece at a time; the roadmap (news on the chart, more asset types, and more) is in [`PLAN.md`](PLAN.md).
 
 > This is a learning and research tool, not investment advice.
 
-![Model Builder: Apple](docs/screenshots/model.png)
+![Stock page: Coca-Cola](docs/screenshots/stock.png)
 
-## What it does
+## The stock page
+
+- **Search by ticker or company name** ("coca" finds KO), with suggestions as you type and full keyboard support. It searches the SEC's own list of companies, so it costs no API calls.
+- **Header:** name, exchange, sector and industry, price and today's change.
+- **Interactive price chart** (TradingView Lightweight Charts): 1M / 3M / 6M / YTD / 1Y / 5Y, green or red by the change over the chosen range, and a crosshair showing each day's close and the change since the range began. Prices are adjusted for stock splits.
+- **Key stats, each with its source:** 52-week range (calculated from daily highs and lows, with dates), market cap, P/E (price ÷ diluted EPS from the latest 10-K, linked to the filing), dividend yield and beta. Missing values show "—" with a plain-English reason, such as "A fund has no earnings of its own, so it has no P/E."
+- **Overview | Valuation tabs** with real addresses (`#/stock/KO`, `#/stock/KO/valuation`), so back, refresh and bookmarks work.
+
+## The Valuation tab (Model Builder)
+
+A 5-year DCF for the company, with four assumptions you can edit and watch the value per share update.
+
+![Valuation tab: Apple](docs/screenshots/model.png)
 
 - **Real, traceable data.** Five years of annual financials come straight from SEC EDGAR. Every historical number links to the 10-K it came from and shows the XBRL tag used. Missing values show as "—" and are never estimated.
 - **A 5-year DCF with four editable assumptions**: revenue growth, operating margin, discount rate (WACC) and long-term growth. Each one explains itself in a sentence and says where its default came from (e.g. "3-year average operating margin").
@@ -17,7 +29,7 @@ It's the first piece of a larger market research site (stock pages with price ch
 - **Honest warnings**: negative values, negative forecast cash flow, results that depend mostly on the terminal value, and banks, insurers and REITs (detected by SIC code), where a standard DCF doesn't fit.
 - **A Methodology page** that explains every part of the model and lists every setting with its source and date, read live from the config file.
 
-| Walkthrough (Coca-Cola) | Methodology | Phone |
+| Walkthrough (Coca-Cola) | Methodology | Phone (Nike) |
 |---|---|---|
 | ![Walkthrough](docs/screenshots/walkthrough.png) | ![Methodology](docs/screenshots/methodology.png) | ![Phone](docs/screenshots/phone.png) |
 
@@ -25,8 +37,9 @@ It's the first piece of a larger market research site (stock pages with price ch
 
 ```
 Browser (React)  ──/api──▶  Vite dev proxy  ──▶  FastAPI (Python)
-                                                   ├─ edgar.py         SEC EDGAR: ticker → CIK, 10-K facts (cached)
+                                                   ├─ edgar.py         SEC EDGAR: company search, ticker → CIK, 10-K facts (cached)
                                                    ├─ prices.py        Price, beta (Financial Modeling Prep); daily history (Tiingo)
+                                                   ├─ stock.py         Key stats for the stock page (GET /api/stock/{ticker})
                                                    ├─ cost_of_debt.py  Rating / spread decision rules
                                                    ├─ dcf.py           The DCF: pure functions, no web code
                                                    └─ model.py         Joins it all for POST /api/model
@@ -35,7 +48,9 @@ Browser (React)  ──/api──▶  Vite dev proxy  ──▶  FastAPI (Python
 - **EDGAR extraction.** Companies label the same line item with different XBRL tags, so each item tries a list of tags in order and records which one it used. Only full-year 10-K values are kept, one per fiscal year, and restatements win. Where a company reports no single total, the model adds up parts and labels them (e.g. total debt; Microsoft's D&A; Nike's operating income as gross profit − SG&A).
 - **Settings in one file.** The risk-free rate, equity risk premium, spread tables and warning thresholds live in [`backend/dcf_config.toml`](backend/dcf_config.toml), each with its source and date, so they can change without touching code.
 
-**Tech:** Python 3.11+ · FastAPI · httpx · pytest · React · Vite · Tailwind CSS · Motion
+- **Routing by hand.** The part of the address after `#` picks the page (`#/stock/KO/valuation`); a small function in `App.jsx` reads it, so no routing library is needed.
+
+**Tech:** Python 3.11+ · FastAPI · httpx · pytest · React · Vite · Tailwind CSS · Motion · Lightweight Charts
 
 ## Run it locally
 
@@ -66,7 +81,7 @@ npm install                      # first time only
 npm run dev
 ```
 
-Open http://localhost:5173 and type a ticker such as `AAPL`, `KO` or `NKE`.
+Open http://localhost:5173 and search for a company, such as `AAPL`, `Coca-Cola` or `NKE`.
 
 **Tests**
 
@@ -96,13 +111,17 @@ Offline tests use small hand-made data and fake API replies; live tests against 
 
 Every figure matches the app exactly. Note that 83% of the value comes from the terminal value, which the app flags.
 
+**Stock page numbers.** Our 52-week high and low (calculated from Tiingo's daily prices) match Financial Modeling Prep's own 52-week range to the cent for AAPL, KO, NKE, SHAK and NVDA. KO's 1-year chart change was recomputed by hand: $92.82 − $68.35 = +$24.47 (+35.80%), as shown. Nvidia's June 2024 10-for-1 split shows as a smooth line, not a 90% drop.
+
 ## Data sources and limits
 
 - **SEC EDGAR**: free and official. Requests carry a User-Agent, stay well under 10 per second, and are cached on disk for 7 days.
 - **Financial Modeling Prep**: free plan, current end-of-day price, beta, market cap and dividend, **personal use only**.
 - **Tiingo**: free plan, about 5 years of daily prices for all US stocks (split-adjusted), **personal use only**. Each user supplies their own key.
+- **TradingView Lightweight Charts** (Apache 2.0) draws the chart; its logo on the chart is the attribution its license asks for.
 - All price data sits behind `prices.py`, so the providers can be swapped for a source licensed for public display before the site goes public.
 - **Damodaran's rating tables** (January 2026) and the 10-year Treasury yield are copied into the config by hand, with dates.
+- Chart prices are adjusted for stock splits but not dividends, so chart changes are price changes, not total return.
 - **v1 simplifications** (also shown in the app): free cash flow leaves out working capital changes; cash excludes marketable securities; debt excludes leases; shares are weighted-average diluted shares.
 - The app can show a photo background on your own machine; the photos aren't included in this repo, so a fresh clone uses the plain background.
 

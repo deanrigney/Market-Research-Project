@@ -3,8 +3,8 @@
 ## Roadmap (rough, will change as we learn)
 
 1. **Model Builder v1** ✓ done
-2. **Stock page** ← current: search a ticker, interactive price chart, key stats (52-week high/low, P/E, market cap, ratios). The Model Builder becomes a "Valuation" tab on this page.
-3. **Model Builder v1.1**: the three financial statements, and working capital in the DCF (after Milestone 2).
+2. **Stock page** ✓ done: search a ticker, interactive price chart, key stats (52-week high/low, P/E, market cap, ratios). The Model Builder becomes a "Valuation" tab on this page.
+3. **Model Builder v1.1** ← next: the three financial statements, and working capital in the DCF.
 4. News and earnings reports as markers on the price chart.
 5. Model Builder v2 (see "Later" below).
 6. Analyst ratings and an Earnings Reviewer tab.
@@ -73,7 +73,7 @@ I can type a ticker, see real numbers I can trace to a filing, change the four a
 - [x] **3. Search.** `GET /api/search?q=` over the SEC ticker list (cached, no FMP calls), matching ticker or company name. Search box with suggestions as you type, keyboard friendly.
 - [x] **4. Stock page layout.** Header (name, ticker, price, change pill), stats grid, and Overview | Valuation tabs; the Model Builder moves into Valuation. Addresses like `#/stock/AAPL` and `#/stock/AAPL/valuation` so back and bookmarks work.
 - [x] **5. Interactive chart.** Lightweight Charts with 1M / 3M / 6M / YTD / 1Y / 5Y ranges, a crosshair showing date and price, green/red by the change over the chosen range, Mavericks colors, works on a phone.
-- [ ] **6. Polish and check.** Loading, empty and error states; phone layout. Check our 52-week high/low against FMP's own range for 5 tickers. Update the README and screenshots.
+- [x] **6. Polish and check.** Loading, empty and error states; phone layout. Check our 52-week high/low against FMP's own range for 5 tickers. Update the README and screenshots.
 
 ### Done means
 

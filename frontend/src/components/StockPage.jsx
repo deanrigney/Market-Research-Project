@@ -17,6 +17,9 @@ const TABS = [
 export default function StockPage({ ticker, tab, onModelResult }) {
   // The latest answer, labeled with the ticker it's for: {ticker, stock} or {ticker, error}.
   const [answer, setAnswer] = useState(null)
+  // Your Valuation edits live here, not in the tab, so they're still there when you come back.
+  const [drafts, setDrafts] = useState({}) // what you've typed in the assumption boxes, in %
+  const [manualPrice, setManualPrice] = useState(null)
 
   // Load the name, price and stats once per ticker. Same cancel pattern as the model:
   // if you switch companies quickly, the older request is cancelled.
@@ -61,7 +64,14 @@ export default function StockPage({ ticker, tab, onModelResult }) {
       <AnimatePresence mode="wait">
         {tab === 'valuation' && !unknown ? (
           <Reveal key={`valuation-${ticker}`}>
-            <ValuationTab key={ticker} ticker={ticker} onResult={onModelResult} />
+            <ValuationTab
+              ticker={ticker}
+              drafts={drafts}
+              setDrafts={setDrafts}
+              manualPrice={manualPrice}
+              setManualPrice={setManualPrice}
+              onResult={onModelResult}
+            />
           </Reveal>
         ) : (
           <Reveal key={`overview-${ticker}`}>
@@ -142,7 +152,7 @@ function Overview({ stock, error }) {
         {stock.has_history ? (
           <PriceChart ticker={stock.ticker} />
         ) : (
-          <p className="text-sm text-neutral-300">{stock.history_note}</p>
+          <p className="text-sm text-neutral-300">No price chart: {stock.history_note}</p>
         )}
       </Card>
       <StatsGrid stats={stock.stats} cik={stock.cik} />

@@ -26,18 +26,16 @@ function Arrow({ up }) {
 }
 
 // Value per share vs. the current price.
-export default function ResultCard({ company, price, valuation, updating }) {
+export default function ResultCard({ price, valuation, updating }) {
   const upside = valuation.upside
   const pill = upside === null ? 'bg-surface-2 text-muted'
     : upside >= 0 ? 'bg-up/10 text-up' : 'bg-down/10 text-down'
 
   return (
     <Card>
+      {/* The page header already shows the company's name and ticker. */}
       <div className="flex flex-wrap items-center gap-3">
-        <h2 className="text-xl font-semibold">{company.name}</h2>
-        <span className="rounded-full border border-line bg-surface-2 px-2.5 py-0.5 text-xs font-medium text-neutral-300">
-          {company.ticker}
-        </span>
+        <h2 className="text-xl font-semibold">DCF valuation</h2>
         {updating && <span className="text-xs text-muted">Updating…</span>}
       </div>
 

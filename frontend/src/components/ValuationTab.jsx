@@ -10,12 +10,11 @@ import Warnings from './Warnings'
 
 const EDIT_DELAY_MS = 500 // wait this long after you stop typing before recalculating
 
-// The Model Builder for one company. StockPage gives it a new `key` for each ticker,
-// so switching companies starts it fresh (no leftover edits from the last one).
+// The Model Builder for one company.
+// Your edits (drafts) and typed price live in StockPage, one level up, so they survive switching
+// to the Overview tab and back. A new company gets a new StockPage, so it starts fresh.
 // onResult tells App about each answer, so the Methodology page can describe the last company.
-export default function ValuationTab({ ticker, onResult }) {
-  const [drafts, setDrafts] = useState({}) // what you've typed in the assumption boxes, in %
-  const [manualPrice, setManualPrice] = useState(null)
+export default function ValuationTab({ ticker, drafts, setDrafts, manualPrice, setManualPrice, onResult }) {
   const [priceText, setPriceText] = useState('')
   const [result, setResult] = useState(null)
   const [error, setError] = useState(null)
@@ -117,7 +116,7 @@ export default function ValuationTab({ ticker, onResult }) {
         {result ? (
           <Reveal key="result">
             <motion.div animate={{ opacity: loading ? 0.65 : 1 }} transition={{ duration: 0.2 }} className="space-y-6">
-              <ResultCard company={result.company} price={result.price} valuation={result.valuation} updating={loading} />
+              <ResultCard price={result.price} valuation={result.valuation} updating={loading} />
               <Warnings industryWarning={result.industry_warning} warnings={result.warnings} />
               <Assumptions assumptions={result.assumptions} drafts={drafts} onDraftChange={changeDraft} />
               <Walkthrough result={result} />
