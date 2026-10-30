@@ -45,3 +45,8 @@ export function fetchModel({ ticker, overrides, price }, signal) {
 export function fetchStock(ticker, signal) {
   return request(`/api/stock/${encodeURIComponent(ticker)}`, { signal })
 }
+
+// About 5 years of daily prices for the chart.
+export function fetchHistory(ticker, signal) {
+  return request(`/api/stock/${encodeURIComponent(ticker)}/history`, { signal })
+}

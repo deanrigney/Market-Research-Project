@@ -3,6 +3,7 @@ import { AnimatePresence } from 'motion/react'
 import { fetchStock } from '../api'
 import { percent, perShare } from '../format'
 import { Card, Reveal } from './Card'
+import PriceChart from './PriceChart'
 import StatsGrid from './StatsGrid'
 import ValuationTab from './ValuationTab'
 
@@ -119,7 +120,7 @@ function StockHeader({ ticker, stock, loading }) {
   )
 }
 
-// The Overview tab: chart (step 5), then the key stats.
+// The Overview tab: price chart, then the key stats.
 function Overview({ stock, error }) {
   if (error) {
     return (
@@ -138,9 +139,8 @@ function Overview({ stock, error }) {
   return (
     <div className="space-y-6">
       <Card>
-        {/* Step 5 puts the interactive chart here. */}
         {stock.has_history ? (
-          <p className="text-sm text-muted">Price chart coming in the next step.</p>
+          <PriceChart ticker={stock.ticker} />
         ) : (
           <p className="text-sm text-neutral-300">{stock.history_note}</p>
         )}
