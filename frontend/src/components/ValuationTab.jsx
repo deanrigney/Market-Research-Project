@@ -5,6 +5,7 @@ import Assumptions from './Assumptions'
 import { Card, Reveal } from './Card'
 import HistoryTable from './HistoryTable'
 import ResultCard from './ResultCard'
+import SensitivityTable from './SensitivityTable'
 import Walkthrough from './Walkthrough'
 import Warnings from './Warnings'
 
@@ -119,6 +120,7 @@ export default function ValuationTab({ ticker, drafts, setDrafts, manualPrice, s
               <ResultCard price={result.price} valuation={result.valuation} updating={loading} />
               <Warnings industryWarning={result.industry_warning} warnings={result.warnings} />
               <Assumptions assumptions={result.assumptions} drafts={drafts} onDraftChange={changeDraft} />
+              <SensitivityTable sensitivity={result.sensitivity} price={result.valuation.price} />
               <Walkthrough result={result} />
               <HistoryTable history={result.history} cik={result.company.cik} fcfNote={result.history_fcf_note} />
               <section className="px-1 text-sm text-muted">

@@ -227,3 +227,44 @@ def test_missing_working_capital_is_left_out_and_said_so():
     wc = dcf.historical_defaults(history, CONFIG)["working_capital_pct_revenue"]
     assert wc["value"] is None
     assert "left out" in wc["source"]
+
+
+# --- Sensitivity table ------------------------------------------------------
+
+
+def test_sensitivity_hand_example():
+    # The flat company: 160 a year forever, 100 cash, no debt, 10 shares.
+    config = copy.deepcopy(CONFIG)
+    config["forecast"]["growth_end"] = 0.0
+    result = dcf.run_dcf(flat_company(), overrides={"revenue_growth": 0.0, "discount_rate": 0.10,
+                                                    "long_term_growth": 0.0}, config=config, ratings={})
+    table = result["sensitivity"]
+    assert table["discount_rates"] == pytest.approx([0.09, 0.095, 0.10, 0.105, 0.11])
+    assert table["long_term_growths"] == pytest.approx([-0.01, -0.005, 0.0, 0.005, 0.01])
+    values = table["values"]
+    # The middle cell is the model's own answer.
+    assert values[2][2] == pytest.approx(result["valuation"]["value_per_share"])
+    # With no growth, 160 forever at 9% is worth 160 / 0.09 = 1,777.78; + 100 cash, / 10 shares = 187.78.
+    assert values[0][2] == pytest.approx(187.78, abs=0.01)
+    # 10% and 1% growth: terminal value 160 x 1.01 / 0.09 = 1,795.56, worth 1,114.91 today;
+    # + 606.53 for years 1-5 + 100 cash = 1,821.44, / 10 = 182.14.
+    assert values[2][4] == pytest.approx(182.14, abs=0.01)
+
+
+def test_sensitivity_higher_rate_means_lower_value_and_higher_growth_higher_value():
+    config = copy.deepcopy(CONFIG)
+    config["forecast"]["growth_end"] = 0.0
+    values = dcf.run_dcf(flat_company(), overrides={"revenue_growth": 0.0, "discount_rate": 0.10},
+                         config=config, ratings={})["sensitivity"]["values"]
+    for row in values:
+        assert row == sorted(row)  # left to right: more growth, more value
+    for column in zip(*values):
+        assert list(column) == sorted(column, reverse=True)  # top to bottom: higher rate, less value
+
+
+def test_sensitivity_cell_is_none_when_rate_is_not_above_growth():
+    rows = [{"year": 1, "free_cash_flow": 100}]
+    assert dcf.value_per_share(rows, 0.03, 0.03, debt=0, cash=0, shares=1) is None
+    table = dcf.sensitivity_table(rows, rate=0.04, long_term_growth=0.03, debt=0, cash=0, shares=1)
+    assert table["values"][0][-1] is None  # 3% rate vs. 4% growth
+    assert table["values"][2][2] is not None

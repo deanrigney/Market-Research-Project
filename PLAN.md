@@ -6,7 +6,7 @@
 2. **Stock page** ✓ done: search a ticker, interactive price chart, key stats (52-week high/low, P/E, market cap, ratios). The Model Builder becomes a "Valuation" tab on this page.
 3. **Model Builder v1.1** ✓ done: the three financial statements, and working capital in the DCF.
 4. **Earnings on the chart, latest news** ✓ done: earnings releases and filings marked on the price chart, and a "Latest news" section.
-5. Model Builder v2 (see "Later" below). ← next
+5. Model Builder v2: sensitivity table, reverse DCF, scenarios, 10-year option, Excel export. ← in progress
 6. Analyst ratings and an Earnings Reviewer tab.
 7. More asset types: ETFs, then commodities and bonds.
 8. Put it online: hosting, a link for my resume, usage limits, a price-data source licensed for public display, and background photos I have the rights to (replace the two Mavericks photos).
@@ -124,12 +124,31 @@ I can see on the chart when a company reported earnings, open the filing from th
 
 ---
 
+## Milestone 5: Model Builder v2
+
+**Goal:** stop treating the DCF as one number: show how much the answer depends on the assumptions, and what the market price itself implies.
+
+### Decisions
+
+- Every "what if" reuses the same model and data: no new data sources and no extra API calls.
+- Excel export adds one library, `openpyxl` (writes .xlsx files with real formulas); the old toolkit already uses it.
+- Scenario probabilities are included but optional.
+
+### Steps
+
+- [x] **1. Sensitivity table.** A 5×5 grid on the Valuation tab: value per share at the model's discount rate −1% to +1% (rows) and long-term growth −1% to +1% (columns), in 0.5% steps. Green above today's price, red below; the model's own answer outlined in the middle. Updates when an assumption changes.
+  - Only the discounting and terminal value change between cells, so each cell reuses the model's 5 forecast cash flows (`dcf.value_per_share`). Hand-checked: $160 a year at 10% and 1% growth, $100 cash, 10 shares → $182.14.
+  - Coca-Cola: $51.98 in the middle; only the most optimistic corner (5.37%, 3.5%) is above the $94 price.
+- [ ] **2. Reverse DCF.** "What is the price assuming?": the revenue growth that makes the DCF equal today's price, found by narrowing in (bisection), compared with the company's historical growth.
+- [ ] **3. Bull / base / bear scenarios.** Three sets of assumptions side by side, bull and bear defaults from the company's own history (each labeled), all editable, with optional probabilities for a weighted value.
+- [ ] **4. 10-year forecast option.** A 5 / 10-year toggle; the walkthrough and tables adapt.
+- [ ] **5. Excel export.** "Download Excel": the whole model as a spreadsheet with live formulas (`openpyxl`).
+- [ ] **6. Check and polish.** Hand-check a sensitivity cell and the reverse DCF for Coca-Cola, phone layout, README, Methodology and screenshots.
+
+---
+
 ## Later (not in v1)
 
-- Sensitivity table (discount rate × long-term growth)
-- Bull / base / bear scenarios
-- Excel export with live formulas (there's a working version in `reference/old-toolkit/backend/model_builder.py`)
 - Separate methods for banks, insurers and REITs
 - Peer comparison (P/E, EV/EBITDA vs. similar companies)
 - AI-generated risk analysis
-- 10-year forecast option

@@ -248,6 +248,42 @@ def terminal_value(last_cash_flow, rate, long_term_growth):
 
 
 # ---------------------------------------------------------------------------
+# 4b. Sensitivity: the value at other discount rates and long-term growth rates
+# ---------------------------------------------------------------------------
+
+# How far each row and column of the table moves from the model's own rate: -1% ... +1%.
+SENSITIVITY_STEPS = [-0.01, -0.005, 0.0, 0.005, 0.01]
+
+
+def value_per_share(rows, rate, long_term_growth, debt, cash, shares):
+    """Value per share for the same forecast cash flows at a different discount rate and long-term growth.
+
+    The forecast itself (revenue, margins, cash flow) doesn't depend on either one; they only
+    change how the cash flows are discounted and the terminal value. None when the rate isn't
+    above growth (the terminal value formula breaks down).
+    """
+    if rate <= long_term_growth:
+        return None
+    sum_pv = sum(present_value(row["free_cash_flow"], rate, row["year"]) for row in rows)
+    tv = terminal_value(rows[-1]["free_cash_flow"], rate, long_term_growth)
+    return (sum_pv + present_value(tv, rate, len(rows)) - debt + cash) / shares
+
+
+def sensitivity_table(rows, rate, long_term_growth, debt, cash, shares, steps=SENSITIVITY_STEPS):
+    """A grid of values per share: one row per discount rate, one column per long-term growth rate.
+
+    The middle cell is the model's own answer.
+    """
+    rates = [rate + step for step in steps]
+    growths = [long_term_growth + step for step in steps]
+    return {
+        "discount_rates": rates,
+        "long_term_growths": growths,
+        "values": [[value_per_share(rows, r, g, debt, cash, shares) for g in growths] for r in rates],
+    }
+
+
+# ---------------------------------------------------------------------------
 # 5. Warnings: when the number needs a caveat
 # ---------------------------------------------------------------------------
 
@@ -414,6 +450,7 @@ def run_dcf(company, overrides=None, config=None, ratings=None):
         "forecast": rows,
         "terminal": terminal,
         "valuation": valuation,
+        "sensitivity": sensitivity_table(rows, rate, value["long_term_growth"], debt, cash, shares),
         "warnings": valuation_warnings(rows, valuation, config["warnings"]["terminal_share"]),
         "notes": NOTES,
     }
