@@ -4,6 +4,7 @@ import { fetchEvents, fetchHistory } from '../api'
 import { percent, perShare } from '../format'
 
 const RANGES = [
+  { id: '1W', days: 7 },
   { id: '1M', months: 1 },
   { id: '3M', months: 3 },
   { id: '6M', months: 6 },
@@ -20,7 +21,8 @@ const css = (name) => getComputedStyle(document.documentElement).getPropertyValu
 function rangeStart(lastDate, range) {
   if (range.id === 'YTD') return `${lastDate.slice(0, 4)}-01-01`
   const date = new Date(`${lastDate}T00:00:00Z`)
-  date.setUTCMonth(date.getUTCMonth() - range.months)
+  if (range.days) date.setUTCDate(date.getUTCDate() - range.days)
+  else date.setUTCMonth(date.getUTCMonth() - range.months)
   return date.toISOString().slice(0, 10)
 }
 

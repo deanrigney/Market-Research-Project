@@ -12,7 +12,7 @@ It's being built one piece at a time; the roadmap (more valuation tools, more as
 
 - **Search by ticker or company name** ("coca" finds KO), with suggestions as you type and full keyboard support. It searches the SEC's own list of companies, so it costs no API calls.
 - **Header:** name, exchange, sector and industry, price and today's change.
-- **Interactive price chart** (TradingView Lightweight Charts): 1M / 3M / 6M / YTD / 1Y / 5Y, green or red by the change over the chosen range, and a crosshair showing each day's close and the change since the range began. Prices are adjusted for stock splits.
+- **Interactive price chart** (TradingView Lightweight Charts): 1W / 1M / 3M / 6M / YTD / 1Y / 5Y, green or red by the change over the chosen range, and a crosshair showing each day's close and the change since the range began. Prices are adjusted for stock splits.
 - **Earnings on the chart:** a blue "E" on every earnings release from the last 5 years (8-Ks with Item 2.02 in EDGAR) and a dot on every 10-Q and 10-K. Hover a day to see what was filed and for which quarter; click a marker to open the filing.
 - **Latest news:** headlines from the last 30 days (Finnhub), newest first, with source and time, linking to the publisher. "About KO" (the default) keeps headlines that name the company; "All mentions" includes articles that only mention it in passing.
 - **Key stats, each with its source:** 52-week range (calculated from daily highs and lows, with dates), market cap, P/E (price ÷ diluted EPS from the latest 10-K, linked to the filing), dividend yield and beta. Missing values show "—" with a plain-English reason, such as "A fund has no earnings of its own, so it has no P/E."
